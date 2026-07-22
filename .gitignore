@@ -10,3 +10,7 @@ Thumbs.db
 
 # Docker
 docker-compose.override.yml
+
+# TLS — never commit real or even throwaway keys (nginx/nginx.conf's own
+# comment shows how to generate a local self-signed one)
+nginx/certs/
