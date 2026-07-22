@@ -11,6 +11,11 @@ declare module "next-auth" {
     role: UserRole;
     subscription_tier: SubscriptionTier;
     access_token: string;
+    // Set when a background refresh (see lib/auth.ts's jwt callback) fails
+    // — the refresh token was itself invalid/expired/revoked. httpClient's
+    // session check signs the user out when this is present, since
+    // continuing to use a stale access_token would just 401 anyway.
+    error?: "RefreshAccessTokenError";
   }
 
   interface User {
@@ -20,6 +25,10 @@ declare module "next-auth" {
     role: UserRole;
     subscriptionTier: SubscriptionTier;
     accessToken: string;
+    refreshToken: string;
+    // Epoch ms — when accessToken expires, from the login/refresh
+    // response's expires_in (seconds).
+    accessTokenExpires: number;
   }
 }
 
@@ -31,5 +40,8 @@ declare module "next-auth/jwt" {
     role: UserRole;
     subscription_tier: SubscriptionTier;
     access_token: string;
+    refresh_token: string;
+    access_token_expires: number;
+    error?: "RefreshAccessTokenError";
   }
 }

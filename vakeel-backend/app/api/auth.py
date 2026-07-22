@@ -17,13 +17,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from jose import jwt
+from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
-from app.dependencies import get_current_firm, get_current_user, get_redis_client
+from app.dependencies import get_current_firm, get_current_user, get_redis_client, oauth2_scheme
 from app.models.database import Firm, SubscriptionTier, User, UserRole, get_db
 from app.models.request import (
     ForgotPasswordRequest,
@@ -44,6 +44,7 @@ _pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 _REFRESH_KEY_PREFIX = "refresh_token"
 _RESET_KEY_PREFIX = "reset_token"
 _RESET_TOKEN_TTL_SECONDS = 60 * 60  # 1 hour
+_REVOKED_ACCESS_KEY_PREFIX = "revoked_access"
 
 
 def _hash_password(password: str) -> str:
@@ -56,8 +57,38 @@ def _verify_password(password: str, hashed: str) -> bool:
 
 def _create_access_token(user: User, settings: Settings) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    payload = {"sub": str(user.id), "firm_id": str(user.firm_id), "role": user.role.value, "exp": expire}
+    # jti gives logout something small and fixed-size to blacklist (see
+    # revoke_access_token below) instead of needing the full token string.
+    payload = {
+        "sub": str(user.id),
+        "firm_id": str(user.firm_id),
+        "role": user.role.value,
+        "exp": expire,
+        "jti": uuid.uuid4().hex,
+    }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+async def revoke_access_token(token: str, redis_client: Any, settings: Settings) -> None:
+    """Blacklist an access token's jti until its natural expiry.
+
+    Best-effort: a missing/expired/malformed token has nothing worth
+    revoking, so this silently no-ops rather than failing the caller (logout
+    must succeed even if the caller's access token was already invalid).
+    """
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    except JWTError:
+        return
+
+    jti = payload.get("jti")
+    exp = payload.get("exp")
+    if not jti or not exp:
+        return
+
+    ttl = int(exp - datetime.now(timezone.utc).timestamp())
+    if ttl > 0:
+        await redis_client.set(f"{_REVOKED_ACCESS_KEY_PREFIX}:{jti}", "1", ex=ttl)
 
 
 async def _create_refresh_token(user: User, redis_client: Any, settings: Settings) -> str:
@@ -156,8 +187,15 @@ async def refresh(
 
 
 @router.post("/logout", response_model=MessageResponse)
-async def logout(payload: LogoutRequest, redis_client: Any = Depends(get_redis_client)) -> MessageResponse:
+async def logout(
+    payload: LogoutRequest,
+    access_token: str | None = Depends(oauth2_scheme),
+    settings: Settings = Depends(get_settings),
+    redis_client: Any = Depends(get_redis_client),
+) -> MessageResponse:
     await redis_client.delete(f"{_REFRESH_KEY_PREFIX}:{payload.refresh_token}")
+    if access_token:
+        await revoke_access_token(access_token, redis_client, settings)
     return MessageResponse(message="Logged out")
 
 

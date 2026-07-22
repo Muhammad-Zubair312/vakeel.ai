@@ -90,6 +90,30 @@ async def test_logout_invalidates_refresh_token(api_client, fake_user: User) -> 
     assert refresh_after_logout.status_code == 401
 
 
+async def test_logout_revokes_the_access_token_used_to_call_it(api_client, fake_user: User) -> None:
+    login_response = await api_client.post(
+        "/auth/login", json={"email": "attorney@testfirm.io", "password": "test-password-123"}
+    )
+    tokens = login_response.json()
+    access_token = tokens["access_token"]
+
+    # Sanity check: the token works before logout.
+    me_before = await api_client.get("/auth/me", headers={"Authorization": f"Bearer {access_token}"})
+    assert me_before.status_code == 200
+
+    logout_response = await api_client.post(
+        "/auth/logout",
+        json={"refresh_token": tokens["refresh_token"]},
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    assert logout_response.status_code == 200
+
+    # Same access token, still unexpired — must now be rejected via the
+    # Redis revocation list, not just naturally time out.
+    me_after = await api_client.get("/auth/me", headers={"Authorization": f"Bearer {access_token}"})
+    assert me_after.status_code == 401
+
+
 async def test_forgot_password_returns_same_message_regardless_of_email_existing(api_client, fake_user: User) -> None:
     known = await api_client.post("/auth/forgot", json={"email": "attorney@testfirm.io"})
     unknown = await api_client.post("/auth/forgot", json={"email": "nobody@nowhere.io"})

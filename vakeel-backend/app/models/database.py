@@ -209,7 +209,14 @@ class InviteToken(Base):
 
 _settings = get_settings()
 
-engine = create_async_engine(_settings.DATABASE_URL, pool_pre_ping=True, future=True)
+engine = create_async_engine(
+    _settings.DATABASE_URL,
+    pool_pre_ping=True,
+    pool_size=_settings.DB_POOL_SIZE,
+    max_overflow=_settings.DB_MAX_OVERFLOW,
+    pool_timeout=_settings.DB_POOL_TIMEOUT_SECONDS,
+    future=True,
+)
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine, expire_on_commit=False, class_=AsyncSession

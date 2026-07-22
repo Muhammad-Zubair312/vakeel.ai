@@ -112,6 +112,15 @@ jobs:
         continue-on-error: true
         run: mypy app/
 
+      # Report-only: a first run surfaces ~80 known-CVE findings, mostly
+      # major-version bumps in LangChain/LangGraph/Starlette that carry real
+      # regression risk to take blindly (see Section 2's security-hardening
+      # notes). python-jose/python-multipart were bumped directly since
+      # those are low-risk, security-critical patch versions.
+      - name: pip-audit (report-only)
+        continue-on-error: true
+        run: pip-audit -r requirements.txt
+
   frontend-test:
     runs-on: ubuntu-latest
     defaults:

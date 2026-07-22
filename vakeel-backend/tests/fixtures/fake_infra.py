@@ -74,6 +74,9 @@ class FakeRedis:
     async def delete(self, key: str) -> None:
         self._kv.pop(key, None)
 
+    async def exists(self, key: str) -> bool:
+        return key in self._kv
+
     async def incrbyfloat(self, key: str, amount: float) -> float:
         current = float(self._kv.get(key, "0") or "0")
         current += amount

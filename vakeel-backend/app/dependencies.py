@@ -22,10 +22,15 @@ logger = logging.getLogger("vakeel.dependencies")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 
+def get_redis_client(request: Request) -> Any:
+    return request.app.state.redis_client
+
+
 async def get_current_user(
     token: str | None = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    redis_client: Any = Depends(get_redis_client),
 ) -> User:
     """Decode the bearer JWT and return the corresponding active User."""
     credentials_exception = HTTPException(
@@ -44,6 +49,10 @@ async def get_current_user(
             raise credentials_exception
     except JWTError as exc:
         raise credentials_exception from exc
+
+    jti = payload.get("jti")
+    if jti and await redis_client.exists(f"revoked_access:{jti}"):
+        raise credentials_exception
 
     try:
         user_uuid = uuid.UUID(user_id)
@@ -117,10 +126,6 @@ def get_neo4j_driver(request: Request) -> AsyncDriver:
 
 def get_chroma_client(request: Request) -> Any:
     return request.app.state.chroma_client
-
-
-def get_redis_client(request: Request) -> Any:
-    return request.app.state.redis_client
 
 
 @lru_cache

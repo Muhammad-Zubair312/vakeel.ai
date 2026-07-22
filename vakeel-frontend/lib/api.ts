@@ -64,12 +64,31 @@ export interface LoginResponse {
   role: UserRole;
   subscription_tier: SubscriptionTier;
   access_token: string;
+  refresh_token: string;
+  expires_in: number;
 }
 
 export function loginRequest(email: string, password: string): Promise<LoginResponse> {
   return apiFetch<LoginResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
+  });
+}
+
+export interface RefreshResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}
+
+// Called server-side from lib/auth.ts's jwt callback, not by browser code
+// directly — same unauthenticated-apiFetch rationale as loginRequest above
+// (a stale/revoked refresh token is an expected outcome, not a session
+// expiry to intercept).
+export function refreshTokenRequest(refreshToken: string): Promise<RefreshResponse> {
+  return apiFetch<RefreshResponse>("/auth/refresh", {
+    method: "POST",
+    body: JSON.stringify({ refresh_token: refreshToken }),
   });
 }
 
@@ -119,6 +138,13 @@ export const httpClient = axios.create({ baseURL: API_BASE_URL });
 httpClient.interceptors.request.use(async (config) => {
   if (typeof window !== "undefined") {
     const session = await getSession();
+    if (session?.error === "RefreshAccessTokenError") {
+      // The jwt callback already tried and failed to refresh (refresh token
+      // invalid/expired/revoked) — the access_token we'd attach is stale,
+      // so don't bother sending a request that can only 401.
+      await signOut({ callbackUrl: "/login" });
+      throw new ApiError("Session expired", 401);
+    }
     if (session?.access_token) {
       config.headers.Authorization = `Bearer ${session.access_token}`;
     }

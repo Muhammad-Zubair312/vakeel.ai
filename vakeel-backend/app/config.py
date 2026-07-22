@@ -71,8 +71,16 @@ class Settings(BaseSettings):
 
     # --- JWT ---
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 14
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # --- Database connection pool ---
+    # Explicit bounds so a traffic spike or a leaked-connection bug degrades
+    # into 503s/queueing instead of exhausting Postgres's max_connections
+    # and taking down every other consumer of the same database.
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 5
+    DB_POOL_TIMEOUT_SECONDS: int = 30
 
     model_config = SettingsConfigDict(
         env_file=".env",

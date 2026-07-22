@@ -16,9 +16,12 @@ from app.api import auth, billing, citations, history, research, websocket
 from app.config import get_settings
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.safety import SafetyMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
+from app.secrets_provider import load_secrets_into_env
 
 logger = logging.getLogger("vakeel")
 
+load_secrets_into_env()  # no-op unless SECRETS_PROVIDER is set — see that module
 settings = get_settings()
 
 API_V1_PREFIX = "/api/v1"
@@ -54,8 +57,11 @@ def create_app() -> FastAPI:
     )
 
     # Middleware executes in reverse registration order (last added runs
-    # first), so CORS ends up outermost — it needs to handle preflight
-    # OPTIONS requests before Safety/RateLimit ever see them.
+    # first), so CORS ends up outermost of the original three — it needs to
+    # handle preflight OPTIONS requests before Safety/RateLimit ever see
+    # them. SecurityHeaders is added last of all so it wraps everything,
+    # including 400/429 responses Safety/RateLimit short-circuit before
+    # CORS or the app ever run.
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(SafetyMiddleware)
     app.add_middleware(
@@ -65,6 +71,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # --- Routers ---
     app.include_router(auth.router, prefix=API_V1_PREFIX)

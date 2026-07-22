@@ -1,7 +1,33 @@
+import type { JWT } from "next-auth/jwt";
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
-import { loginRequest } from "@/lib/api";
+import { loginRequest, refreshTokenRequest } from "@/lib/api";
+
+// Refresh a bit before actual expiry so a request that starts just before
+// the deadline doesn't race the token expiring mid-flight.
+const REFRESH_SKEW_MS = 60 * 1000;
+
+async function refreshAccessToken(token: JWT): Promise<JWT> {
+  try {
+    const refreshed = await refreshTokenRequest(token.refresh_token);
+    return {
+      ...token,
+      access_token: refreshed.access_token,
+      // Backend refresh tokens are single-use/rotated on every call (see
+      // vakeel-backend/app/api/auth.py) — the old one is already deleted
+      // server-side by the time this response comes back.
+      refresh_token: refreshed.refresh_token,
+      access_token_expires: Date.now() + refreshed.expires_in * 1000,
+      error: undefined,
+    };
+  } catch {
+    // Refresh token itself is invalid/expired/revoked — nothing to do but
+    // flag it; session callback below surfaces this so httpClient can force
+    // a sign-out instead of continuing to send a token that'll just 401.
+    return { ...token, error: "RefreshAccessTokenError" };
+  }
+}
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -31,6 +57,8 @@ export const authOptions: NextAuthOptions = {
           role: account.role,
           subscriptionTier: account.subscription_tier,
           accessToken: account.access_token,
+          refreshToken: account.refresh_token,
+          accessTokenExpires: Date.now() + account.expires_in * 1000,
         };
       },
     }),
@@ -48,8 +76,16 @@ export const authOptions: NextAuthOptions = {
         token.role = user.role;
         token.subscription_tier = user.subscriptionTier;
         token.access_token = user.accessToken;
+        token.refresh_token = user.refreshToken;
+        token.access_token_expires = user.accessTokenExpires;
+        return token;
       }
-      return token;
+
+      if (Date.now() < token.access_token_expires - REFRESH_SKEW_MS) {
+        return token;
+      }
+
+      return refreshAccessToken(token);
     },
     async session({ session, token }) {
       session.user.id = token.user_id;
@@ -58,6 +94,7 @@ export const authOptions: NextAuthOptions = {
       session.role = token.role;
       session.subscription_tier = token.subscription_tier;
       session.access_token = token.access_token;
+      session.error = token.error;
       return session;
     },
   },
