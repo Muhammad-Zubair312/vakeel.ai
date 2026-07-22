@@ -1,0 +1,89 @@
+# Production overrides. Apply on top of the base file:
+#   docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# - No source bind-mounts (the image is the deployable artifact)
+# - No exposed database/broker ports (only backend/frontend face the host)
+# - Resource limits on every container
+# - restart: unless-stopped everywhere
+# - Backend/celery run against real secrets via env_file, not the dev .env
+services:
+  backend:
+    volumes: !reset []
+    env_file: ./vakeel-backend/.env.production
+    environment:
+      - ENVIRONMENT=production
+      - DEBUG=false
+      - DATABASE_URL=postgresql+asyncpg://vakeel:vakeel@postgres:5432/vakeel
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USERNAME=neo4j
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD}
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 2G }
+        reservations: { cpus: "0.5", memory: 512M }
+
+  frontend:
+    env_file: ./vakeel-frontend/.env.production
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1G }
+        reservations: { cpus: "0.25", memory: 256M }
+
+  postgres:
+    ports: !reset []
+    environment:
+      POSTGRES_DB: vakeel
+      POSTGRES_USER: vakeel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1G }
+        reservations: { cpus: "0.25", memory: 256M }
+
+  neo4j:
+    ports: !reset []
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD}
+      NEO4J_PLUGINS: '["apoc"]'
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 2G }
+        reservations: { cpus: "0.5", memory: 512M }
+
+  chromadb:
+    ports: !reset []
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1G }
+        reservations: { cpus: "0.25", memory: 256M }
+
+  redis:
+    ports: !reset []
+    command: redis-server --requirepass ${REDIS_PASSWORD} --maxmemory 512mb --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 768M }
+        reservations: { cpus: "0.1", memory: 256M }
+
+  celery_worker:
+    env_file: ./vakeel-backend/.env.production
+    environment:
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USERNAME=neo4j
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1G }
+        reservations: { cpus: "0.25", memory: 256M }

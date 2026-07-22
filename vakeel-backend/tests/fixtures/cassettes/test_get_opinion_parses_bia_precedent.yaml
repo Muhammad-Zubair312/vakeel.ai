@@ -1,0 +1,22 @@
+interactions:
+- request:
+    body: null
+    headers:
+      Accept:
+      - application/json
+    method: GET
+    uri: https://www.courtlistener.com/api/rest/v3/opinions/9061779/
+  response:
+    body:
+      string: '{"id": 9061779, "caseName": "Matter of A-B-", "court": "bia", "dateFiled":
+        "2018-06-11", "citation": ["27 I&N Dec. 316"], "absolute_url": "/opinion/9061779/matter-of-a-b/",
+        "download_url": null, "status": "Published", "plain_text": "The Board held
+        that domestic violence claims may qualify for asylum only in limited circumstances
+        tied to a cognizable particular social group."}'
+    headers:
+      Content-Type:
+      - application/json; charset=utf-8
+    status:
+      code: 200
+      message: OK
+version: 1

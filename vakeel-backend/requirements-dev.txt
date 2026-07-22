@@ -1,0 +1,7 @@
+# Lint/type-check/security tooling used only in CI (see
+# .github/workflows/ci.yml's backend-lint job) — kept out of requirements.txt
+# so the runtime image doesn't carry dev tooling.
+-r requirements.txt
+ruff==0.15.22
+mypy==2.3.0
+bandit==1.9.4

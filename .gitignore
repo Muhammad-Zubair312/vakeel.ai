@@ -1,0 +1,12 @@
+# Each subproject also has its own .gitignore (vakeel-backend/, vakeel-frontend/)
+# for its own build artifacts — this one covers repo-root-level and
+# cross-cutting stuff (Docker, IDE, OS).
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml

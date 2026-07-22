@@ -1,0 +1,22 @@
+interactions:
+- request:
+    body: null
+    headers:
+      Accept:
+      - application/json
+    method: GET
+    uri: https://www.courtlistener.com/api/rest/v3/opinions/9061780/
+  response:
+    body:
+      string: '{"id": 9061780, "caseName": "Matter of L-E-A-", "court": "bia", "dateFiled":
+        "2019-05-24", "citation": ["27 I&N Dec. 581"], "absolute_url": "/opinion/9061780/matter-of-l-e-a/",
+        "download_url": null, "status": "Published", "plain_text": "", "html_with_citations":
+        "<p>The Board held that <i>domestic violence</i> based particular social
+        groups require a showing of social distinction.</p>"}'
+    headers:
+      Content-Type:
+      - application/json; charset=utf-8
+    status:
+      code: 200
+      message: OK
+version: 1

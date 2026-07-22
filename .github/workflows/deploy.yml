@@ -1,0 +1,70 @@
+# Continuous Deployment — templated, not yet wired to real infrastructure.
+#
+# Before this can actually deploy anything, in the repo's GitHub settings:
+#   1. Settings -> Environments -> New environment -> name it "production".
+#   2. Add required reviewers on that environment. That's what makes this
+#      workflow wait for manual approval instead of deploying automatically
+#      on every push to main — until you do this, the environment has no
+#      protection rules and the job runs immediately.
+#   3. Add these secrets (repo-level or scoped to the "production"
+#      environment): SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, SLACK_WEBHOOK_URL.
+#
+# Until that's done, this workflow will fail at the SSH step (no host to
+# connect to) — expected, since no deployment target exists yet.
+
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success'
+    environment: production
+
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+            cd /opt/vakeel-ai
+            docker compose pull
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+            docker compose exec -T backend alembic upgrade head
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS "https://${{ secrets.SSH_HOST }}/health"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check failed after 10 attempts"
+          exit 1
+
+      - name: Notify Slack on success
+        if: success()
+        uses: slackapi/slack-github-action@v2
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            {"text": "✅ Vakeel.ai deployed to production — ${{ github.sha }}"}
+
+      - name: Notify Slack on failure
+        if: failure()
+        uses: slackapi/slack-github-action@v2
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            {"text": "❌ Vakeel.ai deploy failed — ${{ github.sha }} — check the Actions run"}

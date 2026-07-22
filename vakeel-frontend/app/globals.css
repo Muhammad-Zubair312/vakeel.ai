@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Vakeel.ai design tokens.
+  Raw hex values only exist here — everything else in the app
+  consumes these through Tailwind's `bg-background`, `text-primary`, etc.
+*/
+@layer base {
+  :root,
+  .dark {
+    /* Surfaces */
+    --background: 225 50% 8%; /* #0A0F1E */
+    --surface: 221 39% 11%; /* #111827 */
+    --surface-hover: 220 35% 13%; /* #161E2E */
+    --card: 221 39% 11%; /* #111827 */
+    --card-foreground: 210 40% 96%;
+    --popover: 222 47% 10%; /* #0D1424 */
+    --popover-foreground: 210 40% 96%;
+
+    /* Text */
+    --foreground: 210 40% 96%; /* #F1F5F9 */
+    --muted: 220 35% 13%;
+    --muted-foreground: 215 20% 65%; /* #94A3B8 */
+
+    /* Borders / inputs / focus rings */
+    --border: 215 28% 17%; /* #1F2937 */
+    --input: 215 28% 17%;
+    --ring: 221 83% 53%;
+
+    /* Brand */
+    --primary: 221 83% 53%; /* #2563EB */
+    --primary-foreground: 210 40% 98%;
+    --secondary: 262 83% 58%; /* #7C3AED */
+    --secondary-foreground: 210 40% 98%;
+    --accent: 220 35% 13%;
+    --accent-foreground: 210 40% 96%;
+
+    /* Status */
+    --success: 160 84% 39%; /* #10B981 */
+    --success-foreground: 210 40% 98%;
+    --warning: 38 92% 50%; /* #F59E0B */
+    --warning-foreground: 222 47% 10%;
+    --error: 0 84% 60%; /* #EF4444 */
+    --error-foreground: 210 40% 98%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+
+    /* Data viz */
+    --chart-1: 221 83% 53%;
+    --chart-2: 262 83% 58%;
+    --chart-3: 160 84% 39%;
+    --chart-4: 38 92% 50%;
+    --chart-5: 0 84% 60%;
+
+    /* Sidebar */
+    --sidebar: 222 47% 10%;
+    --sidebar-foreground: 210 40% 96%;
+    --sidebar-primary: 221 83% 53%;
+    --sidebar-primary-foreground: 210 40% 98%;
+    --sidebar-accent: 220 35% 13%;
+    --sidebar-accent-foreground: 210 40% 96%;
+    --sidebar-border: 215 28% 17%;
+    --sidebar-ring: 221 83% 53%;
+
+    --radius: 0.625rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background-color: hsl(var(--primary) / 0.35);
+    color: hsl(var(--foreground));
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 9999px;
+    border: 2px solid hsl(var(--background));
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* JetBrains Mono for citations / code / monospace data */
+  .font-mono-citation {
+    font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+    font-feature-settings: "liga" 0;
+  }
+}
