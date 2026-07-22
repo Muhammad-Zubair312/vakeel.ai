@@ -78,9 +78,13 @@ class Settings(BaseSettings):
     # Explicit bounds so a traffic spike or a leaked-connection bug degrades
     # into 503s/queueing instead of exhausting Postgres's max_connections
     # and taking down every other consumer of the same database.
-    DB_POOL_SIZE: int = 10
-    DB_MAX_OVERFLOW: int = 5
+    DB_POOL_SIZE: int = 20
+    DB_MAX_OVERFLOW: int = 10
     DB_POOL_TIMEOUT_SECONDS: int = 30
+
+    # --- Neo4j / Redis connection pools ---
+    NEO4J_MAX_CONNECTION_POOL_SIZE: int = 50
+    REDIS_MAX_CONNECTIONS: int = 50
 
     model_config = SettingsConfigDict(
         env_file=".env",

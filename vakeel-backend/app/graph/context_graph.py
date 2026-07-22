@@ -10,6 +10,7 @@ interpolated into query strings, and every dynamic identifier is additionally
 backtick-quoted.
 """
 
+import asyncio
 import json
 import logging
 import math
@@ -88,21 +89,25 @@ class ContextGraphManager:
         if self._indexes_ready:
             return
 
-        for label in self._labels.values():
-            idx_name = f"idx_{label}_id"
-            await self._schema_stmt(
-                f"CREATE INDEX `{idx_name}` IF NOT EXISTS FOR (n:`{label}`) ON (n.id)"
-            )
-
+        # Every session's labels are freshly namespaced (see this class's
+        # docstring), so these are never no-ops against an already-indexed
+        # label — each one genuinely creates a new index, every session.
+        # They're independent DDL statements on different labels/properties,
+        # so running the 7 round trips concurrently instead of one-at-a-time
+        # turns this into the cost of the slowest one instead of their sum.
+        statements = [
+            f"CREATE INDEX `idx_{label}_id` IF NOT EXISTS FOR (n:`{label}`) ON (n.id)"
+            for label in self._labels.values()
+        ]
         entity_label = self._labels[NodeType.ENTITY]
-        await self._schema_stmt(
-            f"CREATE INDEX `idx_{entity_label}_name` IF NOT EXISTS "
-            f"FOR (n:`{entity_label}`) ON (n.name)"
+        statements.append(
+            f"CREATE INDEX `idx_{entity_label}_name` IF NOT EXISTS FOR (n:`{entity_label}`) ON (n.name)"
         )
-        await self._schema_stmt(
-            f"CREATE INDEX `idx_{entity_label}_source_id` IF NOT EXISTS "
-            f"FOR (n:`{entity_label}`) ON (n.source_id)"
+        statements.append(
+            f"CREATE INDEX `idx_{entity_label}_source_id` IF NOT EXISTS FOR (n:`{entity_label}`) ON (n.source_id)"
         )
+
+        await asyncio.gather(*(self._schema_stmt(stmt) for stmt in statements))
 
         self._indexes_ready = True
 

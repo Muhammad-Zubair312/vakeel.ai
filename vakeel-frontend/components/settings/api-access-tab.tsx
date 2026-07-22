@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { BookOpen, Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,8 +14,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ApiUsageChart } from "@/components/settings/api-usage-chart";
 import { useApiKeyStore } from "@/lib/store";
+
+// recharts was the single biggest contributor to /settings being the
+// heaviest route in the app (348 kB first load, per `npm run analyze`) —
+// this is the only tab that uses it, so code-split it out the same way as
+// the research page's D3 graph.
+const ApiUsageChart = dynamic(
+  () => import("@/components/settings/api-usage-chart").then((m) => m.ApiUsageChart),
+  { ssr: false }
+);
 
 function maskKey(key: string) {
   if (key.length < 8) return key;

@@ -31,12 +31,16 @@ API_V1_PREFIX = "/api/v1"
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # --- Startup: connect Neo4j, ChromaDB, Redis ---
     app.state.neo4j_driver = AsyncGraphDatabase.driver(
-        settings.NEO4J_URI, auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD)
+        settings.NEO4J_URI,
+        auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD),
+        max_connection_pool_size=settings.NEO4J_MAX_CONNECTION_POOL_SIZE,
     )
     app.state.chroma_client = await chromadb.AsyncHttpClient(
         host=settings.CHROMA_HOST, port=settings.CHROMA_PORT
     )
-    app.state.redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+    app.state.redis_client = redis.from_url(
+        settings.REDIS_URL, decode_responses=True, max_connections=settings.REDIS_MAX_CONNECTIONS
+    )
 
     logger.info("vakeel.startup", extra={"environment": settings.ENVIRONMENT})
 

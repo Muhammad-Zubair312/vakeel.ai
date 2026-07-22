@@ -12,6 +12,7 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -130,12 +131,19 @@ class User(Base):
 
 class ResearchQuery(Base):
     __tablename__ = "research_queries"
+    __table_args__ = (
+        # Covers "this firm's queries, newest first" (history, once built —
+        # see app/api/history.py) and supersedes what would otherwise be a
+        # redundant standalone index on firm_id alone (leftmost-prefix rule:
+        # a lookup that only filters on firm_id already uses this index).
+        Index("ix_research_queries_firm_id_created_at", "firm_id", "created_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     firm_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("firms.id", ondelete="CASCADE"), nullable=False, index=True
+        UUID(as_uuid=True), ForeignKey("firms.id", ondelete="CASCADE"), nullable=False
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
@@ -143,13 +151,13 @@ class ResearchQuery(Base):
     query_text: Mapped[str] = mapped_column(Text, nullable=False)
     visa_category: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     status: Mapped[QueryStatus] = mapped_column(
-        _pg_enum(QueryStatus, "query_status"), nullable=False, default=QueryStatus.PENDING
+        _pg_enum(QueryStatus, "query_status"), nullable=False, default=QueryStatus.PENDING, index=True
     )
     result_json: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     latency_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     cost_usd: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
     firm: Mapped["Firm"] = relationship(back_populates="research_queries")

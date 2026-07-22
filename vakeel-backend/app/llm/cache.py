@@ -7,6 +7,18 @@ folded, firm + visa category scoped), not embedding similarity — it catches
 embedding-similarity cache (nearest-neighbor lookup against past query
 vectors, e.g. via a small Chroma collection) is a reasonable future
 upgrade; this intentionally doesn't claim that capability until it's built.
+
+Section 3 (performance) cache-tier status, for anyone tracing that spec
+against the actual code: this class is what it called the L1 cache (exact-
+match, not semantic — see above). "L2 prompt cache" needs no code here —
+the agents call DeepSeek exclusively (app/agents/llm_client.py), which
+caches repeated prompt prefixes automatically server-side; the only
+requirement is a stable system-prompt prefix, which validator.py/planner.py
+already have (module-level constants, not rebuilt per request). "L3 entity
+cache" (BIA decision metadata, TTL 24h) and "L4 policy freshness cache"
+(USCIS memo currency, TTL 1h) are not built — both are new subsystems, not
+an optimization of something existing, and were left out of that pass
+rather than built speculatively.
 """
 
 import hashlib

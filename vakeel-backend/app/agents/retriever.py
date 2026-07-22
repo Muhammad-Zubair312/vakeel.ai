@@ -8,6 +8,7 @@ router, not a claim that it's the smartest possible one — a later revision
 could hand the tool list to the model and let it choose.
 """
 
+import asyncio
 import logging
 from typing import Any, Dict, List, Optional
 
@@ -135,27 +136,33 @@ async def retriever_node(state: AgentState, config: RunnableConfig) -> AgentStat
     return new_state
 
 
+async def _invoke_one_tool(name: str, tool: Any, args: Dict[str, Any]) -> Optional[Any]:
+    try:
+        return await tool.ainvoke(args)
+    except Exception as exc:  # noqa: BLE001 — one failing tool shouldn't sink the whole sub-task
+        logger.warning("retriever.tool_call_failed", extra={"tool": name, "error": str(exc)})
+        return None
+
+
 async def _run_relevant_tools(
     sub_task: str, query_type: str, tools_by_name: Dict[str, Any]
 ) -> Dict[str, Any]:
     tool_names = _QUERY_TYPE_TOOLS.get(query_type, _QUERY_TYPE_TOOLS["general"])
+    runnable = [(name, tools_by_name[name], {_TOOL_INVOKE_KEY[name]: sub_task}) for name in tool_names if name in tools_by_name]
+
+    # Independent lookups (BIA/circuit-opinion search, USCIS policy) against
+    # different backends (Chroma, Neo4j) — nothing here depends on another
+    # tool's result, so running them concurrently instead of one-at-a-time
+    # turns N sequential round trips into the slowest single one.
+    results = await asyncio.gather(*(_invoke_one_tool(name, tool, args) for name, tool, args in runnable))
+
     hits: List[Dict[str, Any]] = []
     used: List[str] = []
     calls: List[Dict[str, Any]] = []
 
-    for name in tool_names:
-        tool = tools_by_name.get(name)
-        if tool is None:
+    for (name, _tool, args), result in zip(runnable, results):
+        if result is None:
             continue
-
-        arg_key = _TOOL_INVOKE_KEY[name]
-        args = {arg_key: sub_task}
-        try:
-            result = await tool.ainvoke(args)
-        except Exception as exc:  # noqa: BLE001 — one failing tool shouldn't sink the whole sub-task
-            logger.warning("retriever.tool_call_failed", extra={"tool": name, "error": str(exc)})
-            continue
-
         used.append(name)
         calls.append({"tool": name, "args": args})
         if isinstance(result, list):
