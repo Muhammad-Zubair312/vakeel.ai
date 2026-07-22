@@ -3,7 +3,22 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+# Every ResearchResponse carries this by default (see the field below) — the
+# frontend already renders it unconditionally (see
+# vakeel-frontend/components/research/streaming-answer.tsx's Disclosure and
+# lib/types.ts's `disclaimer: string`), but nothing on the backend was ever
+# setting it, so real responses sent `undefined` for a required field. Found
+# during Section 5's launch-checklist pass ("UPL disclaimer on every
+# response") — fixed here rather than just flagged, since it's exactly the
+# kind of gap that matters for a legal-adjacent product.
+UPL_DISCLAIMER = (
+    "This response is AI-generated legal research for informational purposes only. "
+    "It does not constitute legal advice, does not create an attorney-client relationship, "
+    "and should not be relied upon as a substitute for consultation with a licensed "
+    "immigration attorney. Verify all citations independently before relying on them."
+)
 
 
 class CitationResponse(BaseModel):
@@ -35,6 +50,7 @@ class ResearchResponse(BaseModel):
     created_at: datetime
     latency_ms: Optional[int] = None
     cost_usd: Optional[float] = None
+    disclaimer: str = Field(default=UPL_DISCLAIMER)
 
 
 class GraphNodeResponse(BaseModel):

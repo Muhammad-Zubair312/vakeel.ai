@@ -6,6 +6,14 @@
 # - Resource limits on every container
 # - restart: unless-stopped everywhere
 # - Backend/celery run against real secrets via env_file, not the dev .env
+# - backend/frontend/celery_worker pull the CI-built image from GHCR
+#   (.github/workflows/ci.yml's docker-build job pushes it) rather than
+#   building locally — set GHCR_REPOSITORY to your actual
+#   ghcr.io/<owner>/<repo> (see that workflow's `ghcr.io/${{ github.repository }}`
+#   tags) before running deploy.sh's `docker compose pull`. The base file's
+#   `build:` is still there for local dev (`docker-compose.yml` alone, no
+#   prod override) — this only takes precedence when both files are applied
+#   together.
 services:
   # Only nginx faces the host in production — backend/frontend are reachable
   # solely through it, on the internal compose network.
@@ -24,6 +32,7 @@ services:
         reservations: { cpus: "0.1", memory: 64M }
 
   backend:
+    image: ${GHCR_REPOSITORY:-ghcr.io/your-org/vakeel-ai}/backend:${IMAGE_TAG:-latest}
     ports: !reset []
     volumes: !reset []
     env_file: ./vakeel-backend/.env.production
@@ -49,6 +58,7 @@ services:
         reservations: { cpus: "0.5", memory: 512M }
 
   frontend:
+    image: ${GHCR_REPOSITORY:-ghcr.io/your-org/vakeel-ai}/frontend:${IMAGE_TAG:-latest}
     ports: !reset []
     env_file: ./vakeel-frontend/.env.production
     restart: unless-stopped
@@ -99,6 +109,11 @@ services:
         reservations: { cpus: "0.1", memory: 256M }
 
   celery_worker:
+    # Same Dockerfile/image as backend (see docker-compose.yml's `build:` —
+    # identical for both services), just a different `command:` — CI only
+    # builds and pushes one image for this pair, not a separate one per
+    # service (see .github/workflows/ci.yml's docker-build job).
+    image: ${GHCR_REPOSITORY:-ghcr.io/your-org/vakeel-ai}/backend:${IMAGE_TAG:-latest}
     env_file: ./vakeel-backend/.env.production
     environment:
       - DATABASE_URL=postgresql+asyncpg://vakeel_app:${POSTGRES_APP_PASSWORD}@postgres:5432/vakeel

@@ -61,6 +61,9 @@ async def test_create_research_returns_201_with_answer(api_client, fake_jwt: str
     assert body["confidence"] == 0.9
     assert len(body["citations"]) == 1
     assert "amended petition" in body["answer"]
+    # UPL disclaimer must be on every response, not opt-in — see
+    # app/models/response.py's ResearchResponse.disclaimer default.
+    assert "not constitute legal advice" in body["disclaimer"]
 
 
 async def test_create_research_success_records_prometheus_metric(api_client, fake_jwt: str, mocked_agent) -> None:
