@@ -10,6 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.state import AgentState
 from app.models.database import Firm, QueryStatus, ResearchQuery
 from app.models.response import CitationResponse, ResearchResponse
+from app.observability.prometheus_metrics import (
+    record_circuit_split_detected,
+    record_query_failure,
+    record_query_success,
+)
 
 # Blended $/1K-token estimate across the deepseek-chat / deepseek-reasoner mix
 # a query ends up using. Placeholder pending Section 5's real per-call usage
@@ -67,6 +72,7 @@ async def mark_failed(db: AsyncSession, query_row: ResearchQuery, error: str) ->
     query_row.status = QueryStatus.FAILED
     query_row.result_json = {"error": error}
     await db.commit()
+    record_query_failure()
 
 
 async def mark_completed(
@@ -84,3 +90,13 @@ async def mark_completed(
     firm.queries_this_month += 1
     await db.commit()
     await db.refresh(query_row)
+
+    record_query_success(
+        visa_category=query_row.visa_category,
+        model_tier=final_state.get("model_tier", "unknown"),
+        query_type=final_state.get("query_type", "general"),
+        loop_count=final_state.get("loop_count", 0),
+        latency_ms=latency_ms,
+    )
+    if final_state.get("circuit_split") is not None and final_state["circuit_split"].get("split_exists"):
+        record_circuit_split_detected()

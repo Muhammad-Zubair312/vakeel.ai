@@ -301,3 +301,6 @@ class FakeDriver:
 
     def session(self) -> FakeSession:
         return FakeSession(self.store)
+
+    async def verify_connectivity(self) -> None:
+        return None

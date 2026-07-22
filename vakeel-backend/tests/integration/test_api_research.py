@@ -6,11 +6,22 @@ from typing import Any, Dict
 from unittest.mock import AsyncMock
 
 import pytest
+from prometheus_client import REGISTRY
 
 from app.agents.state import new_agent_state
-from app.models.database import Firm, User
 
 pytestmark = pytest.mark.integration
+
+
+def _counter_total(name: str) -> float:
+    """Sum every labeled sample of a Counter (name including the `_total`
+    suffix, e.g. "vakeel_queries_total") across the whole process-wide
+    registry — used to assert "a research success was recorded" without
+    pinning down exact label values or fighting other tests' side effects
+    on the same (module-global) registry. Matches on the sample name, not
+    the metric family name — prometheus_client's collected family name has
+    the `_total` suffix stripped (it's re-added only on the sample itself)."""
+    return sum(s.value for metric in REGISTRY.collect() for s in metric.samples if s.name == name)
 
 
 def _canned_state(**overrides: Any) -> Dict[str, Any]:
@@ -50,6 +61,19 @@ async def test_create_research_returns_201_with_answer(api_client, fake_jwt: str
     assert body["confidence"] == 0.9
     assert len(body["citations"]) == 1
     assert "amended petition" in body["answer"]
+
+
+async def test_create_research_success_records_prometheus_metric(api_client, fake_jwt: str, mocked_agent) -> None:
+    before = _counter_total("vakeel_queries_total")
+
+    response = await api_client.post(
+        "/research/",
+        json={"query": "Does an H-1B worksite change require an amended petition?", "visa_category": "H-1B"},
+        headers={"Authorization": f"Bearer {fake_jwt}"},
+    )
+
+    assert response.status_code == 201
+    assert _counter_total("vakeel_queries_total") == before + 1
 
 
 async def test_create_research_requires_auth(api_client, mocked_agent) -> None:

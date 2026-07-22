@@ -27,6 +27,7 @@ import logging
 from typing import Any, Optional
 
 from app.config import Settings, get_settings
+from app.observability.prometheus_metrics import record_cache_hit, record_cache_miss
 
 logger = logging.getLogger("vakeel.llm.cache")
 
@@ -59,11 +60,15 @@ class ResearchCache:
             return None
 
         if raw is None:
+            record_cache_miss()
             return None
         try:
-            return json.loads(raw)
+            result = json.loads(raw)
         except (TypeError, json.JSONDecodeError):
+            record_cache_miss()
             return None
+        record_cache_hit()
+        return result
 
     async def set(self, *, firm_id: str, query: str, visa_category: Optional[str], payload: Any) -> None:
         if self._redis is None:

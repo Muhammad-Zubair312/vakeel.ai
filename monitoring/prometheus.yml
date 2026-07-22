@@ -1,0 +1,34 @@
+# Minimal Prometheus config to actually produce the `job` labels
+# monitoring/alerting-rules.yml's rules reference. Not deployed anywhere —
+# add a `prometheus` service to docker-compose.prod.yml mounting this file
+# (and alerting-rules.yml) if/when you stand one up.
+
+global:
+  scrape_interval: 15s
+
+rule_files:
+  - alerting-rules.yml
+
+scrape_configs:
+  - job_name: vakeel-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["backend:8000"]
+
+  # blackbox_exporter probing GET /health, asserting on response body — see
+  # monitoring/alerting-rules.yml's VakeelBackendDegraded rule and
+  # docs/alerting-and-uptime.md. Requires deploying blackbox_exporter
+  # alongside Prometheus; not included here since neither is deployed yet.
+  # - job_name: vakeel-health
+  #   metrics_path: /probe
+  #   params:
+  #     module: [http_2xx]
+  #   static_configs:
+  #     - targets: ["https://backend:8000/health"]
+  #   relabel_configs:
+  #     - source_labels: [__address__]
+  #       target_label: __param_target
+  #     - source_labels: [__param_target]
+  #       target_label: instance
+  #     - target_label: __address__
+  #       replacement: blackbox-exporter:9115

@@ -1,6 +1,7 @@
 """FastAPI application factory."""
 
 import logging
+import time
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -9,20 +10,30 @@ import redis.asyncio as redis
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from neo4j import AsyncGraphDatabase
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from sqlalchemy import text
 
 from app.api import auth, billing, citations, history, research, websocket
 from app.config import get_settings
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.safety import SafetyMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
+from app.models.database import engine
+from app.observability.logging_config import configure_logging
+from app.observability.prometheus_metrics import ACTIVE_SESSIONS
 from app.secrets_provider import load_secrets_into_env
 
+configure_logging()
 logger = logging.getLogger("vakeel")
 
 load_secrets_into_env()  # no-op unless SECRETS_PROVIDER is set — see that module
 settings = get_settings()
+# Module level, not app.state set in lifespan(): tests construct app.state
+# directly without running the real lifespan (see tests/conftest.py's
+# api_client fixture), so anything /health depends on has to survive that.
+_start_time = time.time()
 
 API_V1_PREFIX = "/api/v1"
 
@@ -116,6 +127,13 @@ def create_app() -> FastAPI:
         checks: dict[str, str] = {}
 
         try:
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+            checks["postgres"] = "ok"
+        except Exception as exc:  # noqa: BLE001
+            checks["postgres"] = f"error: {exc}"
+
+        try:
             await request.app.state.neo4j_driver.verify_connectivity()
             checks["neo4j"] = "ok"
         except Exception as exc:  # noqa: BLE001
@@ -133,8 +151,46 @@ def create_app() -> FastAPI:
         except Exception as exc:  # noqa: BLE001
             checks["chromadb"] = f"error: {exc}"
 
+        # Presence, not a live network call: hitting the actual LLM provider
+        # on every health probe (which a load balancer may call every few
+        # seconds) would hammer them for no good reason and make /health's
+        # latency/reliability hostage to theirs. "LLM API key invalid or
+        # expired" is instead one of the documented alerting rules (see
+        # docs/alerting-rules.md) — that's the right place for a real,
+        # rate-limited check, not the request-path health probe. Named for
+        # the providers actually in use (DeepSeek for agent reasoning,
+        # Google for embeddings — see app/observability/metrics.py's
+        # docstring), not the spec's "gemini_api", which predates that.
+        checks["deepseek_api_key"] = "ok" if settings.DEEPSEEK_API_KEY else "error: not configured"
+        checks["google_api_key"] = "ok" if settings.GOOGLE_API_KEY else "error: not configured"
+
         overall_ok = all(v == "ok" for v in checks.values())
-        return {"status": "ok" if overall_ok else "degraded", "checks": checks}
+        return {
+            "status": "ok" if overall_ok else "degraded",
+            "version": request.app.version,
+            "uptime_seconds": int(time.time() - _start_time),
+            "checks": checks,
+        }
+
+    # --- Prometheus metrics ---
+    @app.get("/metrics", tags=["health"])
+    async def metrics(request: Request) -> Response:
+        # SCAN, not KEYS — KEYS blocks the whole Redis event loop for the
+        # duration of the scan; SCAN walks the keyspace in small cursor'd
+        # batches instead. O(n) in refresh-token count either way, but that's
+        # bounded by concurrent logged-in sessions, not total historical
+        # users, so it's cheap at any realistic scale for this app.
+        redis_client = request.app.state.redis_client
+        session_count = 0
+        cursor = 0
+        while True:
+            cursor, keys = await redis_client.scan(cursor, match="refresh_token:*", count=500)
+            session_count += len(keys)
+            if cursor == 0:
+                break
+        ACTIVE_SESSIONS.set(session_count)
+
+        return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     return app
 

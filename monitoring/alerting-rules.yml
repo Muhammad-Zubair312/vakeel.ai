@@ -1,0 +1,71 @@
+# Prometheus Alertmanager rules against GET /metrics (see
+# app/observability/prometheus_metrics.py). Not wired to a live Prometheus
+# instance — no cloud deployment exists yet to point one at. Load this into
+# whichever Prometheus you deploy alongside the stack:
+#
+#   rule_files:
+#     - /etc/prometheus/alerting-rules.yml
+#
+# and route it to PagerDuty/Slack in Alertmanager's own config (receivers
+# are deployment-specific — API keys, routing trees — so that's left to
+# your Alertmanager config, not duplicated here).
+#
+# Two of Section 4's six alerting rules are NOT here — see docs/alerting-and-uptime.md
+# for why (per-firm quota needs per-firm data, which is deliberately kept
+# OUT of Prometheus for cardinality reasons; Neo4j disk needs a
+# container/host-level exporter this app-level /metrics can't provide).
+
+groups:
+  - name: vakeel-slo
+    rules:
+      - alert: ResearchQueryLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(vakeel_query_latency_seconds_bucket[5m])) by (le)) > 10
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Research query p95 latency > 10s for 5 minutes"
+          description: "{{ $value }}s p95 over the last 5m window. See Langfuse for per-query traces (docs/langfuse-dashboards.md)."
+
+      - alert: ResearchQueryErrorRateHigh
+        expr: |
+          (
+            sum(rate(vakeel_queries_failed_total[5m]))
+            /
+            (sum(rate(vakeel_queries_total[5m])) + sum(rate(vakeel_queries_failed_total[5m])))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Research query error rate > 5% over 5 minutes"
+          description: >-
+            {{ $value | humanizePercentage }} of research queries failed.
+            A sudden spike often means an LLM provider issue (invalid/expired
+            key, outage, rate limit) — check backend logs (JSON, filterable
+            on level=ERROR) for the underlying exception before paging
+            further; this rule can't distinguish "bad API key" from other
+            failure causes on its own.
+
+  - name: vakeel-infra
+    rules:
+      - alert: VakeelBackendDown
+        expr: up{job="vakeel-backend"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "Backend target down for 2 minutes"
+
+      - alert: VakeelBackendDegraded
+        # Requires a Prometheus blackbox_exporter probe against GET /health
+        # (its JSON body's overall status isn't itself a Prometheus metric —
+        # blackbox_exporter's http probe module can assert on response body
+        # content; configure it to match `"status":"ok"` and this alert
+        # fires on a probe failure).
+        expr: probe_success{job="vakeel-health"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GET /health reporting degraded (one or more dependency checks failing) for 5 minutes"

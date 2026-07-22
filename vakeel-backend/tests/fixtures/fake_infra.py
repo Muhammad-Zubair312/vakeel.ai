@@ -1,7 +1,8 @@
 """Fakes for ChromaDB, embeddings, and Redis — the other three pieces of
 live infrastructure the agent/API layers need, alongside fake_neo4j.py."""
 
-from typing import Any, Dict, List, Optional
+import fnmatch
+from typing import Any, Dict, List, Optional, Tuple
 
 
 class FakeChromaCollection:
@@ -85,6 +86,11 @@ class FakeRedis:
 
     async def ping(self) -> bool:
         return True
+
+    async def scan(self, cursor: int, match: str = "*", count: int = 10) -> Tuple[int, List[str]]:
+        # No real pagination needed for test-sized data — one page, cursor
+        # always returns to 0 (real Redis's "scan complete" signal).
+        return 0, [k for k in self._kv if fnmatch.fnmatch(k, match)]
 
     async def aclose(self) -> None:
         return None

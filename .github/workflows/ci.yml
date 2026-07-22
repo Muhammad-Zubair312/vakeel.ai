@@ -194,6 +194,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run golden-set regression
+        id: run_eval
         if: steps.creds.outputs.available == 'true'
         env:
           SECRET_KEY: ci-eval-secret-key-not-for-production
@@ -216,6 +217,23 @@ jobs:
         run: |
           echo "## Eval regression skipped" >> "$GITHUB_STEP_SUMMARY"
           echo "GOOGLE_API_KEY / ANTHROPIC_API_KEY secrets aren't configured on this repo yet." >> "$GITHUB_STEP_SUMMARY"
+
+      # Fires when the harness itself breaks (script exception, e.g. Neo4j/
+      # ChromaDB connection failure) — NOT on low golden-set scores, which
+      # this job deliberately doesn't gate on (see Section 1: the golden set
+      # isn't attorney-reviewed ground truth yet, and CI's Neo4j/ChromaDB
+      # start with no corpus ingested anyway — see
+      # scripts/run_eval_regression.py's docstring). A broken harness is a
+      # real signal worth paging on; a low score against an empty knowledge
+      # base isn't.
+      - name: Notify Slack on eval harness failure
+        if: always() && steps.run_eval.outcome == 'failure'
+        uses: slackapi/slack-github-action@v2
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            {"text": "❌ Eval regression harness failed on main (${{ github.sha }}) — not a score threshold, the script itself errored. https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"}
 
   docker-build:
     runs-on: ubuntu-latest
