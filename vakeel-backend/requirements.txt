@@ -8,7 +8,7 @@ pydantic-settings==2.7.1
 langchain==0.3.14
 langgraph==0.2.62
 langchain-community==0.3.14
-langchain-text-splitters==0.3.5
+langchain-text-splitters==1.1.2
 anthropic==0.42.0
 # DeepSeek is accessed via the OpenAI-compatible SDK (base_url override) —
 # see app/agents/llm_client.py. No dedicated DeepSeek SDK is used.
