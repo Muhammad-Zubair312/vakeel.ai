@@ -4,6 +4,8 @@ from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field
 
+from app.models.database import SubscriptionTier
+
 
 class ResearchRequest(BaseModel):
     query: str = Field(..., min_length=3, max_length=4000)
@@ -18,6 +20,7 @@ class SignupRequest(BaseModel):
     password: str = Field(..., min_length=10, max_length=128)
     name: str = Field(..., min_length=1, max_length=255)
     firm_name: str = Field(..., min_length=1, max_length=255)
+    subscription_tier: SubscriptionTier = SubscriptionTier.SOLO
 
 
 class LoginRequest(BaseModel):

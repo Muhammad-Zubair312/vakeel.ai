@@ -102,7 +102,7 @@ async def _ingest_courtlistener(
     with _progress() as progress:
         task = progress.add_task(f"Ingesting {len(opinions)} CourtListener opinions", total=len(opinions))
         for opinion in opinions:
-            result = await pipeline.ingest_opinion(opinion.id)
+            result = await pipeline.ingest_opinion(opinion.id, opinion=opinion)
             summary.add(result)
             progress.advance(task)
 

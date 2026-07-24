@@ -98,6 +98,9 @@ const config: Config = {
         "glow-purple":
           "0 0 0 1px hsl(var(--secondary) / 0.4), 0 0 24px hsl(var(--secondary) / 0.25)",
         panel: "0 1px 0 0 hsl(var(--border)), 0 8px 24px -8px hsl(0 0% 0% / 0.5)",
+        "hero-card":
+          "0 1px 0 0 hsl(var(--border)), 0 30px 60px -20px hsl(var(--primary) / 0.45), 0 20px 70px -15px hsl(var(--secondary) / 0.35)",
+        "button-glow": "0 0 0 1px hsl(var(--primary) / 0.5), 0 0 28px hsl(var(--primary) / 0.45)",
       },
       keyframes: {
         "accordion-down": {

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 export interface ScrollRevealProps {
   children: React.ReactNode;
@@ -11,7 +12,7 @@ export interface ScrollRevealProps {
 }
 
 const variants: Variants = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0.01, y: 16 },
   visible: { opacity: 1, y: 0 },
 };
 
@@ -23,8 +24,21 @@ export function ScrollReveal({
 }: ScrollRevealProps) {
   const prefersReducedMotion = useReducedMotion();
   const Component = motion[as];
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   if (prefersReducedMotion) {
+    const Static = as;
+    return <Static className={className}>{children}</Static>;
+  }
+
+  // Before hydration completes, render content fully visible (no animation).
+  // This prevents the "invisible until hard refresh" problem caused by
+  // framer-motion hydration mismatches with Next.js caching.
+  if (!mounted) {
     const Static = as;
     return <Static className={className}>{children}</Static>;
   }
@@ -33,6 +47,7 @@ export function ScrollReveal({
     <Component
       className={className}
       initial="hidden"
+      animate="visible"
       whileInView="visible"
       viewport={{ once: true, margin: "-80px" }}
       variants={variants}

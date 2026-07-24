@@ -43,7 +43,7 @@ export function ProblemSection() {
         <div className="mt-16 grid grid-cols-1 gap-6 md:grid-cols-3">
           {COMPARISONS.map((item, i) => (
             <ScrollReveal key={item.context} delay={i * 0.1}>
-              <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6">
+              <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-panel">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {item.context}
                 </span>

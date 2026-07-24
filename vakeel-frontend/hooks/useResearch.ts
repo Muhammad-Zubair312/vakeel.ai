@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useSession } from "next-auth/react";
+import { toast } from "sonner";
 import { useResearchStream } from "@/hooks/useStream";
 import { useResearchStore } from "@/lib/store";
 import type { QueryType, ResearchQuery } from "@/lib/types";
@@ -41,11 +42,16 @@ export function useResearch() {
       setActiveQuery(researchQuery);
       setIsStreaming(true);
 
-      stopRef.current = start(query, queryType, {
+      stopRef.current = start(query, queryType, session?.access_token, {
         onToken: (chunk) => appendStreamedAnswer(chunk),
         onComplete: (completedResult, graph) => {
           setIsStreaming(false);
           completeQuery({ ...researchQuery, status: "completed" }, completedResult, graph);
+        },
+        onError: (message) => {
+          setIsStreaming(false);
+          setActiveQuery({ ...researchQuery, status: "failed" });
+          toast.error("Research query failed", { description: message });
         },
       });
     },

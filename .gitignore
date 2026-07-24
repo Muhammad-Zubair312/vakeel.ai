@@ -14,3 +14,18 @@ docker-compose.override.yml
 # TLS — never commit real or even throwaway keys (nginx/nginx.conf's own
 # comment shows how to generate a local self-signed one)
 nginx/certs/
+
+# ---------------------------------------------------
+# GLOBAL IGNORES (Applies to frontend & backend)
+# ---------------------------------------------------
+
+# Ignore all node_modules in any directory
+node_modules/
+
+# Ignore all environment variables in any directory
+.env
+.env.*
+
+# (Optional but recommended) Allow example env files to be tracked
+!.env.example
+!.env.sample

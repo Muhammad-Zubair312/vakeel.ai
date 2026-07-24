@@ -1,24 +1,23 @@
 """Detects legal relationships (cites, overturns, circuit splits, etc.)
 between a newly ingested document and legal authorities already known to the
-knowledge graph, using Gemini Flash."""
+knowledge graph, using DeepSeek."""
 
 import json
 import logging
 from typing import List, Optional
 
-from langchain_google_genai import ChatGoogleGenerativeAI
+from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, ValidationError
 
 from app.config import Settings, get_settings
 from app.graph.schema import EdgeType
-from app.ingestion.llm_utils import response_text
 from app.ingestion.models import DetectedRelationship, ExtractedEntity, ParsedDocument
 
 logger = logging.getLogger("vakeel.ingestion.relationships")
 
 _MAX_INPUT_CHARS = 20_000
 _MAX_KNOWN_ENTITIES = 50
-_DEFAULT_MODEL = "gemini-2.0-flash"
+_DEFAULT_MODEL = "deepseek-chat"
 
 _VALID_EDGE_TYPES = {e.value for e in EdgeType}
 
@@ -58,16 +57,15 @@ class _RelationshipsResponseSchema(BaseModel):
 
 
 class RelationshipDetector:
-    """Detects cites/overturns/circuit-split/etc. relationships via Gemini Flash."""
+    """Detects cites/overturns/circuit-split/etc. relationships via DeepSeek."""
 
     def __init__(self, settings: Optional[Settings] = None, model_name: str = _DEFAULT_MODEL):
         self._settings = settings or get_settings()
-        self._llm = ChatGoogleGenerativeAI(
-            model=model_name,
-            google_api_key=self._settings.GOOGLE_API_KEY,
-            temperature=0.0,
-            generation_config={"response_mime_type": "application/json"},
+        self._client = AsyncOpenAI(
+            api_key=self._settings.DEEPSEEK_API_KEY,
+            base_url=self._settings.DEEPSEEK_BASE_URL,
         )
+        self._model_name = model_name
 
     async def detect(
         self, source_doc: ParsedDocument, existing_entities: List[ExtractedEntity]
@@ -87,8 +85,17 @@ class RelationshipDetector:
         )
 
         try:
-            response = await self._llm.ainvoke([("system", system_prompt), ("human", human_prompt)])
-            payload = json.loads(response_text(response.content))
+            response = await self._client.chat.completions.create(
+                model=self._model_name,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": human_prompt},
+                ],
+                temperature=0.0,
+                response_format={"type": "json_object"},
+            )
+            raw = response.choices[0].message.content or "{}"
+            payload = json.loads(raw)
             parsed = _RelationshipsResponseSchema.model_validate(payload)
         except (json.JSONDecodeError, ValidationError) as exc:
             logger.warning(

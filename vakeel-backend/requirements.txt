@@ -7,12 +7,15 @@ pydantic-settings==2.7.1
 # --- Agent orchestration ---
 langchain==0.3.14
 langgraph==0.2.62
-langchain-google-genai==2.0.8
+langchain-community==0.3.14
 langchain-text-splitters==0.3.5
 anthropic==0.42.0
 # DeepSeek is accessed via the OpenAI-compatible SDK (base_url override) —
 # see app/agents/llm_client.py. No dedicated DeepSeek SDK is used.
 openai==1.59.6
+# Local embeddings (free, no API key needed) — used by ingestion pipeline
+# and agent retriever for vector search.
+sentence-transformers==3.3.1
 
 # --- Data stores ---
 neo4j==5.27.0

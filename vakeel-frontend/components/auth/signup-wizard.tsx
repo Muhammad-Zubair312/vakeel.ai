@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -13,13 +15,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { createCheckoutSession, signupRequest } from "@/lib/api";
+import { signupRequest } from "@/lib/api";
 import type { SubscriptionTier, UserRole } from "@/lib/types";
 
 const step1Schema = z
   .object({
     email: z.string().min(1, "Email is required").email("Enter a valid email"),
-    password: z.string().min(8, "Password must be at least 8 characters"),
+    password: z.string().min(10, "Password must be at least 10 characters"),
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -50,7 +52,7 @@ const step3Schema = z.object({
 const signupSchema = z
   .object({
     email: z.string().min(1, "Email is required").email("Enter a valid email"),
-    password: z.string().min(8, "Password must be at least 8 characters"),
+    password: z.string().min(10, "Password must be at least 10 characters"),
     confirmPassword: z.string().min(1, "Please confirm your password"),
     fullName: z.string().min(1, "Full name is required"),
     firmName: z.string().min(1, "Firm name is required"),
@@ -107,6 +109,7 @@ const TIER_OPTIONS: {
 ];
 
 export function SignupWizard() {
+  const router = useRouter();
   const [step, setStep] = React.useState(0);
   const [direction, setDirection] = React.useState(1);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -162,17 +165,32 @@ export function SignupWizard() {
   async function onSubmit(values: SignupFormValues) {
     setIsSubmitting(true);
     try {
-      const account = await signupRequest({
+      // Demo/dev mode: Stripe isn't configured, so skip checkout entirely —
+      // create the account on the selected tier and drop the user straight
+      // into the app instead of redirecting out to a checkout session.
+      await signupRequest({
         email: values.email,
         password: values.password,
         full_name: values.fullName,
         firm_name: values.firmName,
         role: values.role,
+        subscription_tier: values.subscriptionTier,
       });
-      const checkout = await createCheckoutSession(account.firm_id, values.subscriptionTier);
-      window.location.href = checkout.checkout_url;
+
+      const result = await signIn("credentials", {
+        email: values.email,
+        password: values.password,
+        redirect: false,
+      });
+
+      if (!result || result.error) {
+        throw new Error("Sign-in after signup failed");
+      }
+
+      toast.success("Free trial activated — no payment required for demo");
+      router.push("/research");
     } catch {
-      toast.error("We couldn't start checkout", {
+      toast.error("We couldn't create your account", {
         description: "Please try again in a moment.",
       });
       setIsSubmitting(false);

@@ -13,7 +13,7 @@ interface Node {
 }
 
 const NODE_COUNT = 42;
-const LINK_DISTANCE = 160;
+const LINK_DISTANCE = 190;
 const PRIMARY_RGB = "37, 99, 235";
 const SECONDARY_RGB = "124, 58, 237";
 
@@ -65,7 +65,7 @@ export function GraphBackground() {
           const dy = a.y - b.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
           if (dist < LINK_DISTANCE) {
-            const opacity = (1 - dist / LINK_DISTANCE) * 0.12;
+            const opacity = (1 - dist / LINK_DISTANCE) * 0.22;
             ctx.strokeStyle = `rgba(${PRIMARY_RGB}, ${opacity})`;
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -78,7 +78,7 @@ export function GraphBackground() {
       for (const node of nodes) {
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${node.isSecondary ? SECONDARY_RGB : PRIMARY_RGB}, 0.5)`;
+        ctx.fillStyle = `rgba(${node.isSecondary ? SECONDARY_RGB : PRIMARY_RGB}, 0.65)`;
         ctx.fill();
       }
     };
@@ -123,7 +123,7 @@ export function GraphBackground() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full opacity-70"
+      className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
     />
   );
 }

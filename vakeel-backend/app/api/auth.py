@@ -33,7 +33,14 @@ from app.models.request import (
     ResetPasswordRequest,
     SignupRequest,
 )
-from app.models.response import FirmResponse, MeResponse, MessageResponse, TokenResponse, UserResponse
+from app.models.response import (
+    AuthResponse,
+    FirmResponse,
+    MeResponse,
+    MessageResponse,
+    TokenResponse,
+    UserResponse,
+)
 
 logger = logging.getLogger("vakeel.api.auth")
 
@@ -106,6 +113,24 @@ async def _issue_tokens(user: User, redis_client: Any, settings: Settings) -> To
     )
 
 
+async def _issue_auth_response(
+    user: User, firm: Firm, redis_client: Any, settings: Settings
+) -> AuthResponse:
+    tokens = await _issue_tokens(user, redis_client, settings)
+    return AuthResponse(
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        expires_in=tokens.expires_in,
+        id=str(user.id),
+        email=user.email,
+        name=user.name,
+        firm_id=str(user.firm_id),
+        firm_name=firm.name,
+        role=user.role.value,
+        subscription_tier=firm.subscription_tier.value,
+    )
+
+
 async def _lookup_user_by_redis_id(db: AsyncSession, raw_id: Any) -> "User | None":
     try:
         user_uuid = uuid.UUID(raw_id)
@@ -115,20 +140,20 @@ async def _lookup_user_by_redis_id(db: AsyncSession, raw_id: Any) -> "User | Non
     return result.scalar_one_or_none()
 
 
-@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 async def signup(
     payload: SignupRequest,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
     redis_client: Any = Depends(get_redis_client),
-) -> TokenResponse:
+) -> AuthResponse:
     existing = await db.execute(select(User).where(User.email == payload.email))
     if existing.scalar_one_or_none() is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists"
         )
 
-    firm = Firm(name=payload.firm_name, subscription_tier=SubscriptionTier.SOLO)
+    firm = Firm(name=payload.firm_name, subscription_tier=payload.subscription_tier)
     db.add(firm)
     await db.flush()  # assigns firm.id before the user row references it
 
@@ -146,23 +171,26 @@ async def signup(
 
     logger.info("auth.verification_email_stub", extra={"email": user.email})
 
-    return await _issue_tokens(user, redis_client, settings)
+    return await _issue_auth_response(user, firm, redis_client, settings)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=AuthResponse)
 async def login(
     payload: LoginRequest,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
     redis_client: Any = Depends(get_redis_client),
-) -> TokenResponse:
+) -> AuthResponse:
     result = await db.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
 
     if user is None or not user.is_active or not _verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
-    return await _issue_tokens(user, redis_client, settings)
+    firm_result = await db.execute(select(Firm).where(Firm.id == user.firm_id))
+    firm = firm_result.scalar_one()
+
+    return await _issue_auth_response(user, firm, redis_client, settings)
 
 
 @router.post("/refresh", response_model=TokenResponse)

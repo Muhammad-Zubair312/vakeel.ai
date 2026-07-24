@@ -36,8 +36,8 @@ class Settings(BaseSettings):
     REDIS_URL: str
 
     # --- LLM providers ---
-    GOOGLE_API_KEY: str
-    ANTHROPIC_API_KEY: str
+    GOOGLE_API_KEY: str = ""
+    ANTHROPIC_API_KEY: str = ""
 
     # --- DeepSeek (agent reasoning — Planner/Retriever/Validator in app/agents/) ---
     DEEPSEEK_API_KEY: str

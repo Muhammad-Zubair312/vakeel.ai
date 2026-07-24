@@ -42,7 +42,7 @@ export function HowItWorks() {
         <div className="mt-16 grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Step 1 */}
           <ScrollReveal delay={0}>
-            <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6">
+            <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-panel">
               <StepHeader step={STEPS[0]} />
               <div className="mt-6 flex-1 rounded-lg border border-border bg-background p-4">
                 <div className="flex items-center gap-2 rounded-md border border-input bg-transparent px-3 py-2.5">
@@ -58,7 +58,7 @@ export function HowItWorks() {
 
           {/* Step 2 */}
           <ScrollReveal delay={0.1}>
-            <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6">
+            <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-panel">
               <StepHeader step={STEPS[1]} />
               <div className="mt-6 flex-1 rounded-lg border border-border bg-background p-2">
                 <MiniGraph />
@@ -68,7 +68,7 @@ export function HowItWorks() {
 
           {/* Step 3 */}
           <ScrollReveal delay={0.2}>
-            <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6">
+            <div className="flex h-full flex-col rounded-xl border border-border bg-surface p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-panel">
               <StepHeader step={STEPS[2]} />
               <div className="mt-6 flex-1 space-y-2 rounded-lg border border-border bg-background p-4">
                 <div className="flex items-center gap-2">

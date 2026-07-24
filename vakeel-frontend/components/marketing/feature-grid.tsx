@@ -63,7 +63,7 @@ export function FeatureGrid() {
         <div className="mt-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((feature, i) => (
             <ScrollReveal key={feature.title} delay={(i % 3) * 0.08}>
-              <div className="group relative h-full overflow-hidden rounded-xl border border-border bg-surface/50 p-6 backdrop-blur-sm transition-colors hover:border-primary/40 hover:bg-surface/80">
+              <div className="group relative h-full overflow-hidden rounded-xl border border-border bg-surface/50 p-6 backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:bg-surface/80 hover:shadow-panel">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-primary/10 opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100"

@@ -49,19 +49,30 @@ async def _authenticate(token: str, db: AsyncSession, settings: Settings) -> Opt
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
         user_id = payload.get("sub")
         if user_id is None:
+            logger.warning("websocket.auth_rejected", extra={"reason": "no_sub_claim"})
             return None
         user_uuid = uuid.UUID(user_id)
-    except (JWTError, ValueError):
+    except JWTError as exc:
+        # Covers expired tokens too — jose raises ExpiredSignatureError (a
+        # JWTError subclass) once `exp` has passed, which given
+        # ACCESS_TOKEN_EXPIRE_MINUTES=15 is an easy way for a token grabbed
+        # earlier in a browser session to go stale by the time you retest.
+        logger.warning("websocket.auth_rejected", extra={"reason": "jwt_error", "detail": str(exc)})
+        return None
+    except ValueError as exc:
+        logger.warning("websocket.auth_rejected", extra={"reason": "bad_sub_uuid", "detail": str(exc)})
         return None
 
     result = await db.execute(select(User).where(User.id == user_uuid))
     user = result.scalar_one_or_none()
     if user is None or not user.is_active:
+        logger.warning("websocket.auth_rejected", extra={"reason": "user_missing_or_inactive", "user_id": user_id})
         return None
 
     firm_result = await db.execute(select(Firm).where(Firm.id == user.firm_id))
     firm = firm_result.scalar_one_or_none()
     if firm is None:
+        logger.warning("websocket.auth_rejected", extra={"reason": "firm_missing", "user_id": user_id})
         return None
 
     return user, firm

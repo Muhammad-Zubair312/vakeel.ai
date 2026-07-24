@@ -82,6 +82,22 @@ class TokenResponse(BaseModel):
     expires_in: int  # seconds
 
 
+class AuthResponse(TokenResponse):
+    """Tokens plus the user/firm fields the frontend's NextAuth
+    CredentialsProvider needs to populate the session (see
+    vakeel-frontend/lib/auth.ts's authorize callback) — without these,
+    the session JWT never gets a subscription_tier and middleware.ts
+    bounces every authenticated route back to pricing."""
+
+    id: str
+    email: str
+    name: str
+    firm_id: str
+    firm_name: str
+    role: str
+    subscription_tier: str
+
+
 class UserResponse(BaseModel):
     id: str
     email: str

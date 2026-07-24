@@ -1,6 +1,5 @@
 import axios, { type AxiosError } from "axios";
 import { getSession, signOut } from "next-auth/react";
-import { io, type Socket } from "socket.io-client";
 import { toast } from "sonner";
 import type {
   BillingHistoryItem,
@@ -15,7 +14,6 @@ import type {
 } from "@/lib/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:8000";
 
 export class ApiError extends Error {
   status: number;
@@ -98,17 +96,24 @@ export interface SignupPayload {
   full_name: string;
   firm_name: string;
   role: UserRole;
+  subscription_tier: SubscriptionTier;
 }
 
-export interface SignupResponse {
-  id: string;
-  firm_id: string;
-}
+// Same shape as LoginResponse — signup logs the new account straight in, so
+// the backend returns the same tokens + user/firm fields (see
+// vakeel-backend/app/models/response.py's AuthResponse).
+export type SignupResponse = LoginResponse;
 
 export function signupRequest(payload: SignupPayload): Promise<SignupResponse> {
   return apiFetch<SignupResponse>("/auth/signup", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      email: payload.email,
+      password: payload.password,
+      name: payload.full_name,
+      firm_name: payload.firm_name,
+      subscription_tier: payload.subscription_tier,
+    }),
   });
 }
 
@@ -223,22 +228,20 @@ export const api = {
         .post<ResearchResult>("/research", { query, query_type: filter })
         .then((res) => res.data),
 
-    // Opens a live socket.io connection for token-by-token streaming. Named
-    // `stream` for parity with the rest of this API surface; see
-    // hooks/useStream.ts for reconnect handling and the graceful fallback
-    // used while no research backend is running.
-    stream: (query: string, queryType?: QueryType): Socket => {
-      const socket = io(WS_URL, { reconnection: true, reconnectionAttempts: 5 });
-      socket.emit("research:query", { query, queryType });
-      return socket;
-    },
-
     getHistory: (page: number, filters: HistoryFilters) =>
       httpClient
         .get<PaginatedHistory>("/research/history", { params: { page, ...filters } })
         .then((res) => res.data),
 
     getById: (id: string) => httpClient.get<ResearchResult>(`/research/${id}`).then((res) => res.data),
+
+    // Context graph for a completed query — not included in the WebSocket
+    // "complete" event (see vakeel-backend/app/api/websocket.py), so
+    // hooks/useStream.ts fetches it separately once the answer lands.
+    getGraph: (id: string) =>
+      httpClient
+        .get<{ nodes: unknown[]; edges: unknown[] }>(`/research/${id}/graph`)
+        .then((res) => res.data),
   },
 
   citations: {

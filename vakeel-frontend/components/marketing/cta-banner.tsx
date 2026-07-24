@@ -35,8 +35,12 @@ export function CtaBanner() {
   }
 
   return (
-    <section className="border-b border-border bg-surface/40">
-      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+    <section className="relative overflow-hidden border-b border-border bg-surface/40">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-r from-primary/15 via-secondary/15 to-primary/15 blur-3xl"
+      />
+      <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <ScrollReveal className="mx-auto flex max-w-2xl flex-col items-center rounded-2xl border border-border bg-background px-6 py-14 text-center shadow-panel sm:px-12">
           <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             Start researching in 60 seconds

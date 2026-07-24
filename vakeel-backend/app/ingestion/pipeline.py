@@ -21,7 +21,14 @@ from app.graph.schema import EdgeType, GraphNode, NodeType
 from app.ingestion.chunker import LegalDocumentChunker
 from app.ingestion.courtlistener import CourtListenerClient
 from app.ingestion.extractor import ImmigrationEntityExtractor
-from app.ingestion.models import ExtractedEntity, ExtractionResult, IngestResult, IngestSummary, ParsedDocument
+from app.ingestion.models import (
+    ExtractedEntity,
+    ExtractionResult,
+    IngestResult,
+    IngestSummary,
+    Opinion,
+    ParsedDocument,
+)
 from app.ingestion.parser import LegalDocumentParser
 from app.ingestion.relationships import RelationshipDetector
 
@@ -34,17 +41,12 @@ _KB_FIRM_ID = "global"
 _KB_SESSION_ID = "knowledge_base"
 
 _CHROMA_COLLECTION = "immigration_legal_corpus"
-_EMBEDDING_MODEL = "models/text-embedding-004"
+_EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 
-# Rough per-1K-token Gemini Flash pricing, used only for the cost estimate
-# logged per document. This is a placeholder — Section 3's LLM router will
-# centralize actual per-call token usage/cost tracking (app/llm/router.py,
-# app/observability/metrics.py); until then, cost is estimated from
-# character counts (~4 chars/token) rather than real usage metadata, since
-# extract()/detect() intentionally don't leak token accounting through their
-# return types.
-_GEMINI_FLASH_COST_PER_1K_INPUT = 0.000075
-_GEMINI_FLASH_COST_PER_1K_OUTPUT = 0.0003
+# Rough per-1K-token DeepSeek pricing, used only for the cost estimate
+# logged per document.
+_DEEPSEEK_COST_PER_1K_INPUT = 0.00014
+_DEEPSEEK_COST_PER_1K_OUTPUT = 0.00028
 _ASSUMED_OUTPUT_TOKENS_PER_CALL = 500
 _LLM_CALLS_PER_DOCUMENT = 2  # one extract() call + one detect() call
 
@@ -72,13 +74,10 @@ class IngestionPipeline:
         self.relationship_detector = RelationshipDetector(self._settings)
         self.langfuse = langfuse_client
 
-        # Imported lazily so this module doesn't hard-fail to import in
-        # environments/tests that don't have the Google SDK configured.
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
+        # Use ChromaDB's built-in embedding function (onnxruntime, no PyTorch needed).
+        from app.ingestion.embeddings import OnnxEmbeddings
 
-        self.embeddings = GoogleGenerativeAIEmbeddings(
-            model=_EMBEDDING_MODEL, google_api_key=self._settings.GOOGLE_API_KEY
-        )
+        self.embeddings = OnnxEmbeddings()
 
         self._collection = None
 
@@ -89,8 +88,14 @@ class IngestionPipeline:
     # Public ingest entry points
     # ------------------------------------------------------------------
 
-    async def ingest_opinion(self, opinion_id: int) -> IngestResult:
-        opinion = await self.courtlistener.get_opinion(opinion_id)
+    async def ingest_opinion(self, opinion_id: int, opinion: Optional[Opinion] = None) -> IngestResult:
+        # If the caller already has an Opinion from a /search/ result (which
+        # embeds a real case_name), reuse it instead of re-fetching from
+        # /opinions/{id}/ — that detail endpoint returns `cluster` as a bare
+        # URL string, not an embedded object, so re-deriving case_name from
+        # it always falls back to "Unknown" (see CourtListenerClient._to_opinion).
+        if opinion is None:
+            opinion = await self.courtlistener.get_opinion(opinion_id)
         if not opinion.plain_text:
             opinion.plain_text = await self.courtlistener.get_opinion_text(opinion_id)
 
@@ -328,8 +333,8 @@ class IngestionPipeline:
         input_tokens = chars_processed / 4
         output_tokens = _ASSUMED_OUTPUT_TOKENS_PER_CALL * _LLM_CALLS_PER_DOCUMENT
         return (
-            (input_tokens / 1000) * _GEMINI_FLASH_COST_PER_1K_INPUT
-            + (output_tokens / 1000) * _GEMINI_FLASH_COST_PER_1K_OUTPUT
+            (input_tokens / 1000) * _DEEPSEEK_COST_PER_1K_INPUT
+            + (output_tokens / 1000) * _DEEPSEEK_COST_PER_1K_OUTPUT
         )
 
     def _log_to_langfuse(self, parsed: ParsedDocument, result: IngestResult) -> None:

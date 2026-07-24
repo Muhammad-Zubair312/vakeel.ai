@@ -19,7 +19,7 @@ from app.graph.context_graph import ContextGraphManager
 KB_FIRM_ID = "global"
 KB_SESSION_ID = "knowledge_base"
 CHROMA_COLLECTION_NAME = "immigration_legal_corpus"
-_EMBEDDING_MODEL = "models/text-embedding-004"
+_EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 
 EventSink = Callable[[Dict[str, Any]], Awaitable[None]]
 
@@ -67,12 +67,9 @@ async def run_research_agent(
     await context_graph.initialize_session(query)
 
     if embeddings is None:
-        # Lazy import: keeps this module importable without the Google SDK
-        # configured in contexts that never actually run an agent (e.g.
-        # tests that always pass their own `embeddings=`).
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
+        from app.ingestion.embeddings import OnnxEmbeddings
 
-        embeddings = GoogleGenerativeAIEmbeddings(model=_EMBEDDING_MODEL, google_api_key=settings.GOOGLE_API_KEY)
+        embeddings = OnnxEmbeddings()
 
     collection = await chroma_client.get_or_create_collection(CHROMA_COLLECTION_NAME)
 
