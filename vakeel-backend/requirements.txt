@@ -37,7 +37,7 @@ psycopg2-binary==2.9.10
 # --- Observability ---
 langfuse==2.57.0
 prometheus-client==0.21.1
-python-json-logger==3.2.1
+python-json-logger==4.1.0
 
 # --- Auth ---
 python-jose[cryptography]==3.4.0
