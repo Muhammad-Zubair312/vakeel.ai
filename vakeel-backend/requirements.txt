@@ -26,7 +26,7 @@ chromadb==0.6.2
 # chromadb` raises ValueError at startup.
 onnxruntime==1.20.1
 redis==5.2.1
-celery==5.4.0
+celery==5.6.3
 
 # --- Relational DB / migrations ---
 sqlalchemy==2.0.36
