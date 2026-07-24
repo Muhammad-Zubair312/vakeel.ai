@@ -25,7 +25,7 @@ chromadb==0.6.2
 # though it's not declared as a hard dependency; without it, `import
 # chromadb` raises ValueError at startup.
 onnxruntime==1.20.1
-redis==5.2.1
+redis==8.0.1
 celery==5.4.0
 
 # --- Relational DB / migrations ---
