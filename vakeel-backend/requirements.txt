@@ -18,7 +18,7 @@ openai==1.59.6
 sentence-transformers==3.3.1
 
 # --- Data stores ---
-neo4j==5.27.0
+neo4j==6.2.0
 chromadb==0.6.2
 # chromadb unconditionally imports this at module load (for its default
 # embedding function, which we never use — see app/agents/tools.py) even
