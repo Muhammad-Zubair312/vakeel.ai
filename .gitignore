@@ -28,5 +28,6 @@ node_modules/
 
 # (Optional but recommended) Allow example env files to be tracked
 !.env.example
-!.env.sampleonnx.tar.gz 
+!.env.sample
+onnx.tar.gz 
 *.log 
