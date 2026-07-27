@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # Vakeel.ai - AI Legal Research Assistant
 
 Vakeel.ai is an Agentic AI-powered legal research assistant designed specifically for immigration attorneys. Unlike standard LLM wrappers, Vakeel.ai uses a multi-agent workflow (LangGraph) backed by a robust Retrieval-Augmented Generation (RAG) pipeline to provide accurate, cited, and hallucination-free legal research.
@@ -438,4 +438,3 @@ Scalability — containerized services and modular infrastructure
 Developer experience — clear separation between backend, frontend, infrastructure, and operations
 
 Vakeel.ai — Building intelligent infrastructure for the future of legal research.
->>>>>>> 
