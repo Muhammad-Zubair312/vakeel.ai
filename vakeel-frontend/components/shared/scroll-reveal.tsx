@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
-import { cn } from "@/lib/utils";
 
 export interface ScrollRevealProps {
   children: React.ReactNode;

@@ -122,7 +122,8 @@ async def research_websocket(
                 continue
 
             await _run_one_query(
-                websocket, db, user, firm, session_id, query_text, visa_category, settings, langfuse_client
+                websocket, db, user, firm, session_id, query_text, visa_category, settings, langfuse_client,
+                embeddings=getattr(websocket.app.state, "embeddings", None),
             )
 
     except WebSocketDisconnect:
@@ -139,6 +140,7 @@ async def _run_one_query(
     visa_category: Optional[str],
     settings: Settings,
     langfuse_client,
+    embeddings=None,
 ) -> None:
     query_row = ResearchQuery(
         firm_id=firm.id,
@@ -167,6 +169,7 @@ async def _run_one_query(
             langfuse_client=langfuse_client,
             settings=settings,
             event_sink=event_sink,
+            embeddings=embeddings,
         )
     except AgentGuardrailError as exc:
         await mark_failed(db, query_row, str(exc))

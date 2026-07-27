@@ -20,6 +20,11 @@ const DEFAULT_FILTERS: CitationsFiltersState = {
 export function CitationsPageClient() {
   const saved = useCitationsStore((s) => s.saved);
   const [filters, setFilters] = React.useState<CitationsFiltersState>(DEFAULT_FILTERS);
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const courts = React.useMemo(
     () => Array.from(new Set(saved.map((c) => c.court))).sort(),
@@ -33,6 +38,10 @@ export function CitationsPageClient() {
       return true;
     });
   }, [saved, filters]);
+
+  if (!mounted) {
+    return null;
+  }
 
   if (saved.length === 0) {
     return (

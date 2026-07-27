@@ -20,7 +20,7 @@ from app.evals.golden_set import GoldenQA
 
 logger = logging.getLogger("vakeel.evals.judge")
 
-_DEFAULT_MODEL_TIER = "deepseek-chat"
+_DEFAULT_MODEL_TIER = "deepseek-v4-flash"
 
 JUDGE_SYSTEM_PROMPT = """You are an expert US immigration attorney evaluating an AI legal research tool.
 
@@ -82,8 +82,8 @@ class LLMJudge:
                 prompt=prompt,
                 model_tier=self.model_tier,
                 system_prompt=JUDGE_SYSTEM_PROMPT,
-                # deepseek-reasoner doesn't support JSON mode — see llm_client.py.
-                response_format={"type": "json_object"} if self.model_tier == "deepseek-chat" else None,
+                # deepseek-v4-pro doesn't support JSON mode — see llm_client.py.
+                response_format={"type": "json_object"} if self.model_tier == "deepseek-v4-flash" else None,
                 temperature=0.0,
             )
             payload = json.loads(result["content"])

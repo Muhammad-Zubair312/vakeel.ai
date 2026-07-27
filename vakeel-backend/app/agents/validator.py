@@ -21,16 +21,11 @@ logger = logging.getLogger("vakeel.agents.validator")
 _MAX_REPAIR_ATTEMPTS = 2
 _JSON_BLOCK_PATTERN = re.compile(r"\{.*\}", re.DOTALL)
 
-_UPL_DISCLAIMER = (
-    "\n\n---\n"
-    "*This response is AI-generated legal research support, not legal advice, "
-    "and does not create an attorney-client relationship. It must be reviewed "
-    "by a licensed attorney before being relied upon or communicated to a client.*"
-)
+
 
 _SYSTEM_PROMPT = """You are a US immigration law research assistant drafting a \
 final answer for a supervising attorney. Base your answer ONLY on the \
-evidence in the "Current Knowledge Graph" context provided — do not invent \
+evidence in the "Current Context Graph" context provided — do not invent \
 citations or legal principles not present there.
 
 Respond with ONLY a JSON object — no prose, no markdown fences:
@@ -77,7 +72,7 @@ async def validator_node(state: AgentState, config: RunnableConfig) -> AgentStat
 
     final_citations = _reconcile_citations(parsed.citations, verified)
     confidence = _final_confidence(parsed.confidence, integrity_notes, state)
-    final_answer = parsed.answer + _UPL_DISCLAIMER
+    final_answer = parsed.answer
 
     reasoning_step = {
         "step": len(state.get("reasoning_chain") or []) + 1,
@@ -151,7 +146,7 @@ async def _draft_answer(state: AgentState) -> Tuple[_FinalAnswerSchema, int]:
         f"Circuit split info: {state.get('circuit_split') or 'none detected'}"
     )
 
-    model_tier = state.get("model_tier") or "deepseek-chat"
+    model_tier = state.get("model_tier") or "deepseek-v4-flash"
     tokens_used = 0
     last_error: Optional[str] = None
 
@@ -162,8 +157,8 @@ async def _draft_answer(state: AgentState) -> Tuple[_FinalAnswerSchema, int]:
             if last_error
             else ""
         )
-        # deepseek-reasoner doesn't support JSON mode — see llm_client.py.
-        response_format = {"type": "json_object"} if model_tier == "deepseek-chat" else None
+        # deepseek-v4-pro doesn't support JSON mode — see llm_client.py.
+        response_format = {"type": "json_object"} if model_tier == "deepseek-v4-flash" else None
 
         result = await call_llm(
             prompt=prompt + repair_note,

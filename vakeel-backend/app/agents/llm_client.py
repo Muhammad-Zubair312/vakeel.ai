@@ -4,14 +4,14 @@ direct `openai` client construction anywhere else in app/agents/.
 DeepSeek's API is OpenAI-compatible, so we use the `openai` SDK pointed at
 DeepSeek's base_url rather than a dedicated DeepSeek SDK.
 
-Note on `deepseek-reasoner` (R1): unlike `deepseek-chat`, it does not accept
+Note on `deepseek-v4-pro` (reasoner): unlike `deepseek-v4-flash`, it does not accept
 `temperature`, `top_p`, presence/frequency penalties, or `response_format`
 (JSON mode) — the API rejects/ignores them. call_llm() only forwards those
-params when model_tier == "deepseek-chat"; callers using the reasoner tier
-for structured output must parse JSON out of prose themselves (see
-app/agents/validator.py's _extract_json for that fallback). DeepSeek also
-returns a separate `reasoning_content` field on reasoner responses (its
-chain-of-thought) — this client doesn't surface it, since nothing here
+params when model_tier == "deepseek-v4-flash" (mapped to deepseek-v4-flash); callers
+using the reasoner tier for structured output must parse JSON out of prose
+themselves (see app/agents/validator.py's _extract_json for that fallback).
+DeepSeek also returns a separate `reasoning_content` field on reasoner responses
+(its chain-of-thought) — this client doesn't surface it, since nothing here
 consumes it yet.
 """
 
@@ -31,13 +31,17 @@ from app.config import Settings, get_settings
 logger = logging.getLogger("vakeel.agents.llm_client")
 
 _MODEL_TIER_TO_MODEL = {
-    "deepseek-chat": "deepseek-chat",
-    "deepseek-reasoner": "deepseek-reasoner",
+    "deepseek-v4-flash": "deepseek-v4-flash",      # fast/cheap tier → deepseek-v4-flash
+    "deepseek-v4-pro": "deepseek-v4-pro",    # deep reasoning tier → deepseek-v4-pro
 }
 
 _MAX_RETRIES = 3
 _INITIAL_BACKOFF_SECONDS = 1.0
-_DEFAULT_MAX_TOKENS = 4096
+# Both deepseek-v4-flash and deepseek-v4-pro are reasoner models — they emit
+# a reasoning_content chain-of-thought before the final answer content. The
+# token budget must cover BOTH, otherwise the model exhausts it in reasoning
+# and returns empty content. 8192 gives ample room for complex legal queries.
+_DEFAULT_MAX_TOKENS = 8192
 
 _client: Optional[AsyncOpenAI] = None
 
@@ -63,7 +67,7 @@ async def call_llm(
 ) -> Dict[str, Any]:
     """Call DeepSeek and return {"content", "input_tokens", "output_tokens", "model"}.
 
-    model_tier: "deepseek-chat" (fast/cheap) | "deepseek-reasoner" (R1, deep
+    model_tier: "deepseek-v4-flash" (fast/cheap) | "deepseek-v4-pro" (R1, deep
     multi-hop reasoning). Retries on rate limits, connection errors, and 5xx;
     a non-429 4xx is treated as non-retryable and raised immediately.
     """
@@ -79,7 +83,9 @@ async def call_llm(
     messages.append({"role": "user", "content": prompt})
 
     kwargs: Dict[str, Any] = {"model": model, "messages": messages, "max_tokens": max_tokens}
-    if model == "deepseek-chat":
+    # deepseek-v4-flash supports temperature and JSON response_format;
+    # deepseek-v4-pro (reasoner) does not — omit those params for it.
+    if model == "deepseek-v4-flash":
         kwargs["temperature"] = temperature
         if response_format:
             kwargs["response_format"] = response_format
@@ -90,13 +96,30 @@ async def call_llm(
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             response = await client.chat.completions.create(**kwargs)
+
+            # Guard: openai SDK types choices as a list that could be empty.
+            if not response.choices:
+                raise ValueError("DeepSeek returned an empty choices list")
             choice = response.choices[0]
+
             content = choice.message.content or ""
+            # Both deepseek-v4-flash and deepseek-v4-pro are reasoner models.
+            # They emit a reasoning_content chain-of-thought before their final
+            # answer in content. If content is empty (token budget exhausted
+            # before the model finished reasoning), fall back to reasoning_content
+            # so agents never silently receive a blank response.
+            if not content:
+                content = getattr(choice.message, "reasoning_content", None) or ""
+
+            # Guard: usage is typed as Optional by the SDK — handle None safely.
             usage = response.usage
+            input_tokens = usage.prompt_tokens if usage is not None else 0
+            output_tokens = usage.completion_tokens if usage is not None else 0
+
             return {
                 "content": content,
-                "input_tokens": usage.prompt_tokens if usage else 0,
-                "output_tokens": usage.completion_tokens if usage else 0,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
                 "model": model,
             }
         except RateLimitError as exc:

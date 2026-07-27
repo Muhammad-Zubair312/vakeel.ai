@@ -6,7 +6,7 @@ const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === "tr
 const nextConfig = {
   // Required for the Docker runner stage, which copies only
   // .next/standalone instead of shipping full node_modules.
-  ...(process.env.NODE_ENV === "production" && { output: "standalone" }),
+  ...(process.env.STANDALONE_BUILD === "true" && { output: "standalone" }),
 
   // Fix ChunkLoadError timeout on Windows dev mode — webpack's default
   // filesystem watcher loses track of files, causing HMR chunk reloads

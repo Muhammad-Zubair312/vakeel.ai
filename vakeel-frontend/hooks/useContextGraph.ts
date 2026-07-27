@@ -12,11 +12,12 @@ export interface SimLink extends d3.SimulationLinkDatum<SimNode> {
 }
 
 export const NODE_COLOR_BY_TYPE: Record<GraphNodeType, string> = {
-  entity: "hsl(var(--primary))",
-  chunk: "hsl(var(--secondary))",
-  reasoning: "hsl(var(--success))",
-  tool_call: "hsl(var(--warning))",
+  EntityNode: "hsl(var(--primary))",
+  ChunkNode: "hsl(var(--secondary))",
+  ReasoningNode: "hsl(var(--success))",
+  ToolCallNode: "hsl(var(--warning))",
 };
+
 
 function linkNodeId(end: string | number | SimNode): string {
   return typeof end === "object" ? end.id : String(end);
@@ -40,12 +41,15 @@ export function useContextGraph(
     const height = 420;
 
     const nodes: SimNode[] = graph.nodes.map((n) => ({ ...n }));
-    const links: SimLink[] = graph.edges.map((e) => ({
-      source: e.source,
-      target: e.target,
-      type: e.type,
-      weight: e.weight,
-    }));
+    const nodeIds = new Set(nodes.map((n) => n.id));
+    const links: SimLink[] = graph.edges
+      .filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target))
+      .map((e) => ({
+        source: e.source,
+        target: e.target,
+        type: e.type,
+        weight: e.weight,
+      }));
 
     const svg = d3.select<SVGSVGElement, unknown>(svgEl);
     svg.selectAll("*").remove();
@@ -116,7 +120,10 @@ export function useContextGraph(
       .attr("dy", 22)
       .attr("text-anchor", "middle")
       .attr("fill", "hsl(var(--foreground))")
-      .text((d) => d.label);
+      .text((d) => {
+        const label = d.label ?? "";
+        return label.length > 28 ? label.slice(0, 26) + "…" : label;
+      });
 
     nodeSelection
       .on("mouseenter", (_event: PointerEvent, d: SimNode) => setHoveredNode(d))

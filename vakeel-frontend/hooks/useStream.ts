@@ -38,6 +38,7 @@ export interface StreamHandlers {
   onComplete: (result: ResearchResult, graph: ContextGraph) => void;
   onError?: (message: string) => void;
   onStatus?: (message: string) => void;
+  onClearStream?: () => void;
 }
 
 type StopStream = () => void;
@@ -168,6 +169,10 @@ export function useResearchStream() {
         switch (message.type) {
           case "stream":
             handlers.onToken(message.token ?? message.content ?? "");
+            break;
+
+          case "clear_stream":
+            handlers.onClearStream?.();
             break;
 
           case "status":

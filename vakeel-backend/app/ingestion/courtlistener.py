@@ -42,7 +42,10 @@ class CourtListenerClient:
         self.base_url = self._settings.COURTLISTENER_API_BASE or self.BASE_URL
         self._redis = redis_client  # optional redis.asyncio.Redis; caching is a no-op without it
 
-        headers = {"Accept": "application/json"}
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": "Vakeel.ai (vakeel@example.com)",
+        }
         if self._settings.COURTLISTENER_API_TOKEN:
             headers["Authorization"] = f"Token {self._settings.COURTLISTENER_API_TOKEN}"
 
@@ -187,7 +190,11 @@ class CourtListenerClient:
         raw_results = await self._paginate("/search/", params, limit=limit)
         return [self._to_opinion(item) for item in raw_results]
 
-    async def get_opinion_text(self, opinion_id: int) -> str:
+    async def get_opinion_text(self, cluster_or_opinion_id: int, raw_data: Optional[Dict[str, Any]] = None) -> str:
+        opinion_id = cluster_or_opinion_id
+        if raw_data and raw_data.get("opinions"):
+            opinion_id = raw_data["opinions"][0].get("id", opinion_id)
+
         data = await self._get(f"/opinions/{opinion_id}/")
         text = (
             data.get("plain_text")
@@ -203,16 +210,39 @@ class CourtListenerClient:
     # ------------------------------------------------------------------
 
     def _to_opinion(self, data: Dict[str, Any]) -> Opinion:
+        """Map a V4 search result or direct opinion dict to Opinion.
+
+        V4 search results embed a nested `opinions` list where each item has:
+          - id          → the real opinion endpoint ID
+          - snippet     → the full plain-text excerpt
+          - download_url → PDF link
+
+        We pull the real opinion ID (not the cluster_id) and the plain_text
+        from there so we never need a separate /opinions/{id}/ API call.
+        """
         cluster = data.get("cluster") if isinstance(data.get("cluster"), dict) else {}
+
+        # V4 search results wrap individual opinions inside an `opinions` list.
+        nested_opinions = data.get("opinions") or []
+        first_opinion: Dict[str, Any] = nested_opinions[0] if nested_opinions else {}
+
+        # Prefer the real opinion ID; fall back to cluster_id only as a last resort.
+        real_opinion_id = first_opinion.get("id") or data.get("id") or data.get("cluster_id")
+
+        # The search endpoint does not return the full plain_text, only a short snippet.
+        # Leave plain_text as None so the ingestion script knows it needs to fetch the full text
+        # via the /opinions/{id}/ endpoint.
+        plain_text = first_opinion.get("plain_text") or data.get("plain_text")
+
         return Opinion(
-            id=data.get("id") or data.get("cluster_id"),
+            id=real_opinion_id,
             case_name=data.get("caseName") or data.get("case_name") or cluster.get("case_name") or "Unknown",
             court=data.get("court") or data.get("court_id") or "",
             date_filed=data.get("dateFiled") or data.get("date_filed"),
             citation=self._extract_citation(data),
             absolute_url=data.get("absolute_url"),
-            download_url=data.get("download_url"),
-            plain_text=data.get("plain_text") or data.get("snippet"),
+            download_url=first_opinion.get("download_url") or data.get("download_url"),
+            plain_text=plain_text,
             is_precedential=(
                 data.get("status") == "Published" or data.get("precedential_status") == "Published"
             ),

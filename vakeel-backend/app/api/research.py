@@ -99,6 +99,7 @@ async def create_research(
             chroma_client=request.app.state.chroma_client,
             langfuse_client=langfuse_client,
             settings=settings,
+            embeddings=getattr(request.app.state, "embeddings", None),
         )
     except AgentGuardrailError as exc:
         await mark_failed(db, query_row, str(exc))

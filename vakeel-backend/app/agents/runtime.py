@@ -94,6 +94,7 @@ async def run_research_agent(
             "kb_graph": kb_graph,
             "tools": tools,
             "langfuse_client": langfuse_client,
+            "embeddings": embeddings,
         }
     }
 
@@ -123,6 +124,14 @@ async def _emit_node_events(
             "type": "status",
             "message": f"Classified as {partial_state.get('query_type', 'general')} — planning research...",
         })
+        # Out-of-scope early exit: the planner wrote final_answer directly,
+        # the graph will route to END without running retriever/validator,
+        # so we must stream the answer here.
+        final_answer = partial_state.get("final_answer")
+        if final_answer:
+            await event_sink({"type": "clear_stream"})
+            for chunk in _chunk_words(final_answer):
+                await event_sink({"type": "stream", "token": chunk})
 
     elif node_name == "retriever":
         await event_sink({"type": "status", "message": "Searching legal sources..."})
@@ -140,6 +149,7 @@ async def _emit_node_events(
         await event_sink({"type": "status", "message": "Drafting answer..."})
         final_answer = partial_state.get("final_answer")
         if final_answer:
+            await event_sink({"type": "clear_stream"})
             # call_llm() is non-streaming (see llm_client.py), so this
             # chunks the completed answer into word groups to give the
             # client a token-stream-like experience rather than one giant

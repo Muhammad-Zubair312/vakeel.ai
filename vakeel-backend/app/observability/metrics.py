@@ -40,8 +40,8 @@ COST_PER_1K_TOKENS: Dict[str, Dict[str, float]] = {
     "gemini-1.5-flash": {"input": 0.000075, "output": 0.0003},
     "gemini-1.5-pro": {"input": 0.00125, "output": 0.005},
     "claude-sonnet": {"input": 0.003, "output": 0.015},
-    "deepseek-chat": {"input": 0.00014, "output": 0.00028},
-    "deepseek-reasoner": {"input": 0.00055, "output": 0.00219},
+    "deepseek-v4-flash": {"input": 0.00014, "output": 0.00028},
+    "deepseek-v4-pro": {"input": 0.00055, "output": 0.00219},
 }
 
 _MONTHLY_COST_KEY_PREFIX = "cost:firm_month"

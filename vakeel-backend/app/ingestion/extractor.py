@@ -16,7 +16,7 @@ from app.ingestion.models import ExtractedEntity, ExtractionResult
 logger = logging.getLogger("vakeel.ingestion.extractor")
 
 _MAX_INPUT_CHARS = 20_000
-_DEFAULT_MODEL = "deepseek-chat"
+_DEFAULT_MODEL = "deepseek-v4-flash"
 
 _SYSTEM_PROMPT = """You are a US immigration law analyst. Extract structured \
 entities from the legal document below. Respond with ONLY a JSON object \

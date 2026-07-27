@@ -17,7 +17,7 @@ logger = logging.getLogger("vakeel.ingestion.relationships")
 
 _MAX_INPUT_CHARS = 20_000
 _MAX_KNOWN_ENTITIES = 50
-_DEFAULT_MODEL = "deepseek-chat"
+_DEFAULT_MODEL = "deepseek-v4-flash"
 
 _VALID_EDGE_TYPES = {e.value for e in EdgeType}
 

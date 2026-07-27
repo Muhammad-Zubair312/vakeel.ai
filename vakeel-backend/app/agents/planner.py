@@ -14,27 +14,38 @@ from app.agents.tracing import log_span
 
 logger = logging.getLogger("vakeel.agents.planner")
 
-_VALID_QUERY_TYPES = {"h1b", "asylum", "family", "removal", "perm", "general"}
-_VALID_MODEL_TIERS = {"deepseek-chat", "deepseek-reasoner"}
+_VALID_QUERY_TYPES = {"h1b", "asylum", "family", "removal", "perm", "general", "out_of_scope"}
+_VALID_MODEL_TIERS = {"deepseek-v4-flash", "deepseek-v4-pro"}
+
+_OUT_OF_SCOPE_ANSWER = (
+    "This question falls outside the scope of US immigration law research. "
+    "Vakeel.ai specializes exclusively in immigration topics such as asylum, H-1B visas, "
+    "removal proceedings, family-based petitions, and PERM labor certification. "
+    "Please rephrase your question to focus on an immigration law issue."
+)
 
 _SYSTEM_PROMPT = """You are an immigration-law query planner. Classify the \
 user's research question and break it into 2-4 concrete sub-tasks a legal \
 researcher would need to complete to answer it.
 
+If the question is CLEARLY outside US immigration law (e.g. medical malpractice, \
+criminal law, real estate, corporate law, tax law), set query_type to "out_of_scope" \
+and sub_tasks to ["n/a"].
+
 Respond with ONLY a JSON object — no prose, no markdown fences:
 
 {
-  "query_type": "h1b | asylum | family | removal | perm | general",
+  "query_type": "h1b | asylum | family | removal | perm | general | out_of_scope",
   "sub_tasks": ["string", ...],
-  "model_tier": "deepseek-chat | deepseek-reasoner",
+  "model_tier": "deepseek-v4-flash | deepseek-v4-pro",
   "estimated_hops": integer
 }
 
-"sub_tasks" must have 2-4 items.
+"sub_tasks" must have 2-4 items (or ["n/a"] for out_of_scope).
 
 Model tier guidance:
-- "deepseek-chat": single-hop lookups, one statute/policy, straightforward comparisons.
-- "deepseek-reasoner": multi-hop reasoning, circuit splits, asylum particular-social-group
+- "deepseek-v4-flash": single-hop lookups, one statute/policy, straightforward comparisons.
+- "deepseek-v4-pro": multi-hop reasoning, circuit splits, asylum particular-social-group
   analysis, or anything requiring weighing conflicting authorities."""
 
 
@@ -49,7 +60,7 @@ async def planner_node(state: AgentState, config: RunnableConfig) -> AgentState:
 
     result = await call_llm(
         prompt=prompt,
-        model_tier="deepseek-chat",
+        model_tier="deepseek-v4-flash",
         system_prompt=_SYSTEM_PROMPT,
         response_format={"type": "json_object"},
         temperature=0.0,
@@ -70,8 +81,22 @@ async def planner_node(state: AgentState, config: RunnableConfig) -> AgentState:
         "confidence": 0.9,
     }
 
+    # Early-exit for out-of-scope queries — set final_answer directly so the
+    # orchestrator can skip retrieval and validation entirely, avoiding
+    # unnecessary token spend and preventing the TokenBudgetExceeded error.
+    out_of_scope_overrides: dict = {}
+    if parsed["query_type"] == "out_of_scope":
+        out_of_scope_overrides = {
+            "final_answer": _OUT_OF_SCOPE_ANSWER,
+            "draft_answer": _OUT_OF_SCOPE_ANSWER,
+            "confidence": 0.0,
+            "citations": [],
+        }
+        logger.info("planner.out_of_scope", extra={"query": state["query"]})
+
     new_state: AgentState = {
         **state,
+        **out_of_scope_overrides,
         "query_type": parsed["query_type"],
         "sub_tasks": parsed["sub_tasks"],
         "model_tier": parsed["model_tier"],
@@ -109,6 +134,6 @@ def _parse_plan(content: str, fallback_query: str) -> Dict[str, Any]:
     if not isinstance(sub_tasks, list) or not sub_tasks:
         sub_tasks = [fallback_query]
 
-    model_tier = data.get("model_tier") if data.get("model_tier") in _VALID_MODEL_TIERS else "deepseek-chat"
+    model_tier = data.get("model_tier") if data.get("model_tier") in _VALID_MODEL_TIERS else "deepseek-v4-flash"
 
     return {"query_type": query_type, "sub_tasks": [str(t) for t in sub_tasks[:4]], "model_tier": model_tier}

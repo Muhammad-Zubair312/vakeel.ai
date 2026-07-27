@@ -8,7 +8,7 @@ import { useResearchStore } from "@/lib/store";
 import type { QueryType, ResearchQuery } from "@/lib/types";
 
 export function useResearch() {
-  const { data: session } = useSession();
+  const { data: session, update } = useSession();
   const { start } = useResearchStream();
 
   const activeQuery = useResearchStore((s) => s.activeQuery);
@@ -22,6 +22,8 @@ export function useResearch() {
   const appendStreamedAnswer = useResearchStore((s) => s.appendStreamedAnswer);
   const setIsStreaming = useResearchStore((s) => s.setIsStreaming);
   const completeQuery = useResearchStore((s) => s.completeQuery);
+  const setResult = useResearchStore((s) => s.setResult);
+  const setContextGraph = useResearchStore((s) => s.setContextGraph);
 
   const stopRef = React.useRef<(() => void) | null>(null);
 
@@ -39,21 +41,45 @@ export function useResearch() {
       };
 
       resetStreamedAnswer();
+      setResult(null);
+      setContextGraph(null);
       setActiveQuery(researchQuery);
       setIsStreaming(true);
 
-      stopRef.current = start(query, queryType, session?.access_token, {
-        onToken: (chunk) => appendStreamedAnswer(chunk),
-        onComplete: (completedResult, graph) => {
-          setIsStreaming(false);
-          completeQuery({ ...researchQuery, status: "completed" }, completedResult, graph);
-        },
-        onError: (message) => {
-          setIsStreaming(false);
-          setActiveQuery({ ...researchQuery, status: "failed" });
-          toast.error("Research query failed", { description: message });
-        },
-      });
+      update()
+        .then((latestSession) => {
+          const token = latestSession?.access_token ?? session?.access_token;
+          stopRef.current = start(query, queryType, token, {
+            onToken: (chunk) => appendStreamedAnswer(chunk),
+            onClearStream: () => resetStreamedAnswer(),
+            onComplete: (completedResult, graph) => {
+              setIsStreaming(false);
+              completeQuery({ ...researchQuery, status: "completed" }, completedResult, graph);
+            },
+            onError: (message) => {
+              setIsStreaming(false);
+              setActiveQuery({ ...researchQuery, status: "failed" });
+              toast.error("Research query failed", { description: message });
+            },
+          });
+        })
+        .catch((error) => {
+          console.error("Session update failed:", error);
+          // Fallback to the existing token if update fails
+          stopRef.current = start(query, queryType, session?.access_token, {
+            onToken: (chunk) => appendStreamedAnswer(chunk),
+            onClearStream: () => resetStreamedAnswer(),
+            onComplete: (completedResult, graph) => {
+              setIsStreaming(false);
+              completeQuery({ ...researchQuery, status: "completed" }, completedResult, graph);
+            },
+            onError: (message) => {
+              setIsStreaming(false);
+              setActiveQuery({ ...researchQuery, status: "failed" });
+              toast.error("Research query failed", { description: message });
+            },
+          });
+        });
     },
     [
       start,
@@ -63,6 +89,8 @@ export function useResearch() {
       setIsStreaming,
       appendStreamedAnswer,
       completeQuery,
+      setResult,
+      setContextGraph,
     ]
   );
 

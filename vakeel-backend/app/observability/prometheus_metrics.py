@@ -13,7 +13,7 @@ both DeepSeek — see note below) stay, since they're bounded.
 
 model_tier note: the spec's "Flash vs Pro vs Sonnet %" framing predates how
 this actually shipped — Section 3 routes agent reasoning entirely through
-DeepSeek (deepseek-chat / deepseek-reasoner, see app/agents/llm_client.py);
+DeepSeek (deepseek-v4-flash / deepseek-v4-pro, see app/agents/llm_client.py);
 Gemini is used only for ingestion extraction and embeddings, Claude Sonnet
 was never wired into the runtime agent path (see
 app/observability/metrics.py's module docstring). model_tier values below

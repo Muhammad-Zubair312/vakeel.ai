@@ -99,7 +99,9 @@ async def retriever_node(state: AgentState, config: RunnableConfig) -> AgentStat
     new_tool_call_count = state["tool_call_count"] + tool_calls_made
     AgentGuardrails.check_tool_budget({**state, "tool_call_count": new_tool_call_count})
 
-    context_graph_summary = await _serialize_session_subgraph(context_graph)
+    embeddings = configurable.get("embeddings")
+    query_embedding = await embeddings.aembed_query(state["query"]) if embeddings else []
+    context_graph_summary = await _serialize_session_subgraph(context_graph, query_embedding)
 
     reasoning_step = {
         "step": len(state.get("reasoning_chain") or []) + 1,
@@ -122,6 +124,12 @@ async def retriever_node(state: AgentState, config: RunnableConfig) -> AgentStat
         "tool_call_count": new_tool_call_count,
         "loop_count": state["loop_count"] + 1,
         "reasoning_chain": [*(state.get("reasoning_chain") or []), reasoning_step],
+        # Report how many *net-new* chunks this pass produced so the
+        # orchestrator can short-circuit immediately when the value is 0 —
+        # a repeated deterministic search against the same tools/query will
+        # always return 0 here after the first pass, so there's no point
+        # looping further.
+        "new_chunks_count": len(new_chunks),
     }
 
     log_span(
@@ -211,8 +219,8 @@ async def _detect_circuit_split(query: str, tools_by_name: Dict[str, Any]) -> Op
         return None
 
 
-async def _serialize_session_subgraph(context_graph) -> str:
-    subgraph_nodes = await context_graph.get_relevant_subgraph(query_embedding=[], max_nodes=20)
+async def _serialize_session_subgraph(context_graph, query_embedding: List[float]) -> str:
+    subgraph_nodes = await context_graph.get_relevant_subgraph(query_embedding=query_embedding, max_nodes=200)
     if not subgraph_nodes:
         return _serializer.serialize([], [])
 

@@ -18,7 +18,8 @@ function originOf(url: string) {
 // explicitly or every research/citation/billing call gets CSP-blocked.
 const apiOrigin = originOf(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000");
 const wsOrigin = originOf(process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:8000");
-const connectSrc = ["'self'", apiOrigin, wsOrigin].filter(Boolean).join(" ");
+const wsConnectSrc = wsOrigin ? wsOrigin.replace(/^http/, "ws") : null;
+const connectSrc = ["'self'", apiOrigin, wsOrigin, wsConnectSrc].filter(Boolean).join(" ");
 
 function buildCsp(nonce: string) {
   // Next.js injects its own inline bootstrap/hydration <script> tags on

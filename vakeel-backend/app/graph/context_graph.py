@@ -483,7 +483,7 @@ class ContextGraphManager:
     def _cosine_similarity(a: Optional[List[float]], b: Optional[List[float]]) -> float:
         """Cosine similarity, clamped to a small positive floor so a node
         never gets fully zeroed out just for lacking an embedding."""
-        if not a or not b or len(a) != len(b):
+        if a is None or b is None or len(a) == 0 or len(b) == 0 or len(a) != len(b):
             return 1.0
 
         dot = sum(x * y for x, y in zip(a, b))

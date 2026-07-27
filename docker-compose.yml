@@ -17,6 +17,8 @@ services:
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
       - REDIS_URL=redis://:vakeel_redis_password@redis:6379/0
+      - ENVIRONMENT=production
+      - DEBUG=false
     env_file: ./vakeel-backend/.env
     # Plain `depends_on: [postgres, ...]` only waits for the container to
     # start, not for Postgres to actually accept connections — the alembic
@@ -31,8 +33,9 @@ services:
         condition: service_healthy
       chromadb:
         condition: service_healthy
-    volumes: ["./vakeel-backend:/app"]
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
+    volumes:
+      - "./vakeel-backend:/app"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
   frontend:
     build: ./vakeel-frontend

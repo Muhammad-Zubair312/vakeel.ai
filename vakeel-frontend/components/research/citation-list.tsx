@@ -52,15 +52,28 @@ function CitationCard({ citation, index, visaCategory }: CitationCardProps) {
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-bold text-foreground">{citation.case_name}</p>
-        <a
-          href={citation.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Open ${citation.case_name} on CourtListener`}
-          className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ExternalLink className="h-4 w-4" />
-        </a>
+        {citation.url ? (
+          <a
+            href={citation.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${citation.case_name} on CourtListener`}
+            className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        ) : (
+          <a
+            href={`https://www.courtlistener.com/?q=${encodeURIComponent(citation.case_name)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Search ${citation.case_name} on CourtListener`}
+            title="Search on CourtListener"
+            className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        )}
       </div>
 
       <p className="font-mono-citation text-xs text-muted-foreground">

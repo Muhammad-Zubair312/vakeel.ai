@@ -24,14 +24,27 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Pre-download the ONNX embedding model (all-MiniLM-L6-v2, ~90MB) at build
+# time so the container starts instantly. Without this the model downloads on
+# the first request, blocking the backend for 5-10 minutes and causing every
+# query to time out. The file is cached to /home/vakeel/.cache/chroma/ which
+# is owned by the vakeel user created above.
+RUN HOME=/home/vakeel python -c "\
+from chromadb.utils.embedding_functions import DefaultEmbeddingFunction; \
+print('Downloading ONNX model...'); \
+ef = DefaultEmbeddingFunction(); \
+ef(['warmup']); \
+print('ONNX model ready.')"
+
 COPY . .
 
 # Security: no .env files in image (enforced by .dockerignore)
 RUN chown -R vakeel:vakeel /app
 USER vakeel
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+# Health check — start-period gives the server time to run alembic migrations
+# before Docker starts probing. 60s is intentionally generous.
+HEALTHCHECK --interval=15s --timeout=10s --start-period=60s --retries=5 \
   CMD curl -f http://localhost:8000/health || exit 1
 
 EXPOSE 8000

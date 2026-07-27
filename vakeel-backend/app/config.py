@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     LANGFUSE_HOST: str = "https://cloud.langfuse.com"
 
     # --- CourtListener (data ingestion) ---
-    COURTLISTENER_API_BASE: str = "https://www.courtlistener.com/api/rest/v3"
+    COURTLISTENER_API_BASE: str = "https://www.courtlistener.com/api/rest/v4"
     COURTLISTENER_API_TOKEN: str = ""
 
     # --- Agent guardrails ---

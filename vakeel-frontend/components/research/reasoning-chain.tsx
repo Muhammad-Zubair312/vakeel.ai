@@ -1,17 +1,19 @@
 import { GitCompareArrows, Library, Search, Sparkles, CheckCircle2 } from "lucide-react";
 import { Disclosure } from "@/components/shared/disclosure";
-import type { ReasoningAction, ReasoningStep } from "@/lib/types";
+import type { ReasoningStep } from "@/lib/types";
 
 export interface ReasoningChainProps {
   steps: ReasoningStep[];
 }
 
-const ACTION_ICON: Record<ReasoningAction, typeof Search> = {
+const ACTION_ICON: Record<string, typeof Search> = {
   search: Search,
-  retrieve: Library,
+  retrieve_evidence: Library,
   cross_reference: GitCompareArrows,
   analyze: Sparkles,
   synthesize: CheckCircle2,
+  classify_and_plan: Sparkles,
+  validate_and_draft: CheckCircle2,
 };
 
 export function ReasoningChain({ steps }: ReasoningChainProps) {
@@ -21,7 +23,7 @@ export function ReasoningChain({ steps }: ReasoningChainProps) {
     <Disclosure label="View Reasoning Chain">
       <ol className="space-y-3">
         {steps.map((step) => {
-          const Icon = ACTION_ICON[step.action];
+          const Icon = ACTION_ICON[step.action] || Sparkles;
           return (
             <li key={step.step_number} className="flex items-start gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">

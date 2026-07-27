@@ -16,7 +16,7 @@ from app.observability.prometheus_metrics import (
     record_query_success,
 )
 
-# Blended $/1K-token estimate across the deepseek-chat / deepseek-reasoner mix
+# Blended $/1K-token estimate across the deepseek-v4-flash / deepseek-v4-pro mix
 # a query ends up using. Placeholder pending Section 5's real per-call usage
 # tracking (app/observability/metrics.py) — same approximation pattern used
 # for Section 2's ingestion cost estimate.

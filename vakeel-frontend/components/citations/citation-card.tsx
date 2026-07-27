@@ -65,15 +65,28 @@ export function CitationCard({ citation, index }: CitationCardProps) {
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-bold text-foreground">{citation.case_name}</p>
         <div className="flex shrink-0 items-center gap-1">
-          <a
-            href={citation.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${citation.case_name} on CourtListener`}
-            className="text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ExternalLink className="h-4 w-4" />
-          </a>
+          {citation.url ? (
+            <a
+              href={citation.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${citation.case_name} on CourtListener`}
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          ) : (
+            <a
+              href={`https://www.courtlistener.com/?q=${encodeURIComponent(citation.case_name)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Search ${citation.case_name} on CourtListener`}
+              title="Search on CourtListener"
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          )}
           <button
             type="button"
             onClick={() => removeCitation(citation.id)}

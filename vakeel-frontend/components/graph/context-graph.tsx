@@ -10,10 +10,10 @@ export interface ContextGraphProps {
 }
 
 const LEGEND_LABEL: Record<GraphNodeType, string> = {
-  entity: "Entity",
-  chunk: "Chunk",
-  reasoning: "Reasoning",
-  tool_call: "Tool call",
+  EntityNode: "Entity",
+  ChunkNode: "Chunk",
+  ReasoningNode: "Reasoning",
+  ToolCallNode: "Tool call",
 };
 
 function GraphCanvas({ graph }: { graph: ContextGraphData }) {

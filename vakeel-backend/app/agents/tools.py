@@ -25,7 +25,7 @@ from app.graph.schema import EdgeType, GraphNode, NodeType
 
 logger = logging.getLogger("vakeel.agents.tools")
 
-_TOP_K = 5
+_TOP_K = 8
 
 
 def build_tools(
@@ -39,10 +39,22 @@ def build_tools(
     graph, the shared knowledge-base graph, and the vector index."""
 
     async def _vector_search(
-        query: str, doc_type: Optional[str], top_k: int = _TOP_K
+        query: str, doc_type: Optional[str], top_k: int = _TOP_K, case_name: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         vector = await embeddings.aembed_query(query)
-        where = {"doc_type": doc_type} if doc_type else None
+        
+        where_clauses = []
+        if doc_type:
+            where_clauses.append({"doc_type": doc_type})
+        if case_name:
+            where_clauses.append({"title": case_name})
+            
+        where = None
+        if len(where_clauses) > 1:
+            where = {"$and": where_clauses}
+        elif where_clauses:
+            where = where_clauses[0]
+            
         result = await chroma_collection.query(query_embeddings=[vector], n_results=top_k, where=where)
 
         hits: List[Dict[str, Any]] = []
@@ -50,14 +62,35 @@ def build_tools(
         metadatas = (result.get("metadatas") or [[]])[0]
         distances = (result.get("distances") or [[]])[0]
         for doc, meta, distance in zip(documents, metadatas, distances):
-            hits.append({"text": doc, "metadata": meta or {}, "relevance": max(0.0, 1.0 - distance)})
+            meta = meta or {}
+            relevance = max(0.0, 1.0 - distance)
+
+            # ── Parent-child expansion (small-to-big retrieval) ────────────
+            # The child chunk was embedded for precise vector search.
+            # If the ingestion pipeline stored a richer parent paragraph in
+            # metadata, send that to the LLM instead — it contains the full
+            # legal holding, not just a sentence fragment.
+            parent_text = meta.get("parent_text")
+            context_text = parent_text if parent_text else doc
+
+            hits.append({"text": context_text, "metadata": meta, "relevance": relevance})
         return hits
 
     @tool
-    async def search_bia_decisions(query: str, visa_category: Optional[str] = None) -> List[dict]:
+    async def search_bia_decisions(
+        query: str, 
+        visa_category: Optional[str] = None,
+        case_name: Optional[str] = None
+    ) -> List[dict]:
         """Search BIA precedent decisions. Returns the top 5 most relevant chunks."""
         search_query = f"{query} {visa_category}" if visa_category else query
-        return await _vector_search(search_query, doc_type="bia_decision")
+        
+        # LLMs might prefix "Matter of" to the case_name, but our metadata title usually doesn't have it.
+        clean_name = None
+        if case_name:
+            clean_name = case_name.replace("Matter of", "").strip()
+            
+        return await _vector_search(search_query, doc_type="bia_decision", case_name=clean_name)
 
     @tool
     async def search_circuit_opinions(

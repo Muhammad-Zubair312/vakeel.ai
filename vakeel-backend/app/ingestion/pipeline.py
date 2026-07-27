@@ -263,25 +263,43 @@ class IngestionPipeline:
         if not chunks:
             return 0
 
+        # Embed the small child texts for precise vector search.
         vectors = await self.embeddings.aembed_documents([c.text for c in chunks])
         collection = await self._get_collection()
+
+        # Store parent_text and parent_id in metadata so the retriever can
+        # transparently swap in the full parent paragraph at query time
+        # (the "small-to-big" / parent-child retrieval strategy).
+        metadatas = []
+        for c in chunks:
+            meta: dict = {
+                "source_id": parsed.source_id,
+                "title": parsed.title,
+                "doc_type": parsed.doc_type,
+                "chunk_index": c.index,
+                "case_name": parsed.title,
+            }
+            # Propagate parent context if the chunker produced it.
+            parent_text = (c.metadata or {}).get("parent_text")
+            parent_id   = (c.metadata or {}).get("parent_id")
+            if parent_text:
+                meta["parent_text"] = parent_text
+            if parent_id:
+                meta["parent_id"] = parent_id
+            metadatas.append(meta)
+
         await collection.upsert(
             ids=[f"{parsed.source_id}:chunk:{c.index}" for c in chunks],
             embeddings=vectors,
             documents=[c.text for c in chunks],
-            metadatas=[
-                {
-                    "source_id": parsed.source_id,
-                    "title": parsed.title,
-                    "doc_type": parsed.doc_type,
-                    "chunk_index": c.index,
-                }
-                for c in chunks
-            ],
+            metadatas=metadatas,
         )
 
+        # Add chunks to the KB graph using the small child text for dedup,
+        # but log the richer parent text as the canonical content.
         for chunk in chunks:
-            await self.kb_graph.add_chunk(chunk.text, source=parsed.title, relevance=1.0)
+            parent_text = (chunk.metadata or {}).get("parent_text") or chunk.text
+            await self.kb_graph.add_chunk(parent_text, source=parsed.title, relevance=1.0)
 
         return len(chunks)
 

@@ -38,11 +38,34 @@ def should_retrieve_more(state: AgentState) -> str:
     """Route back to the Retriever if confidence is low and there's loop
     budget left; otherwise finish. Guardrails.check_loop_budget() (called at
     the top of planner_node/retriever_node) is what actually enforces the
-    hard ceiling — this just decides whether it's worth looping again."""
+    hard ceiling — this just decides whether it's worth looping again.
+
+    Short-circuit: if the last retriever pass added zero net-new chunks the
+    search is exhausted — every tool in _QUERY_TYPE_TOOLS is deterministic
+    (same query_type + same sub-task text → same results), so another pass
+    can only produce duplicates that the dedup logic will filter out. Looping
+    again wastes tool-call budget and eventually crashes on the guardrail
+    instead of finishing gracefully. We route straight to finalize and let
+    the validator produce a low-confidence answer from whatever was found.
+    """
     settings = get_settings()
+    # Retrieval is exhausted — no new information is reachable.
+    if state.get("new_chunks_count", 0) == 0 and state["loop_count"] > 0:
+        return "finalize"
     if state["confidence"] < 0.6 and state["loop_count"] < settings.AGENT_LOOP_BUDGET:
         return "retrieve_more"
     return "finalize"
+
+
+def after_planner(state: AgentState) -> str:
+    """Short-circuit out-of-scope queries: if the planner already wrote a
+    final_answer (happens when query_type == 'out_of_scope'), skip the
+    retriever and validator entirely and go straight to END so we don't
+    burn token budget or raise TokenBudgetExceeded on irrelevant queries.
+    """
+    if state.get("final_answer"):
+        return "done"
+    return "retrieve"
 
 
 def build_agent_graph():
@@ -59,7 +82,10 @@ def build_agent_graph():
     workflow.add_node("validator", validator_node)
 
     workflow.set_entry_point("planner")
-    workflow.add_edge("planner", "retriever")
+    # After planning, either short-circuit (out_of_scope → END) or retrieve.
+    workflow.add_conditional_edges(
+        "planner", after_planner, {"done": END, "retrieve": "retriever"}
+    )
     workflow.add_edge("retriever", "validator")
 
     workflow.add_conditional_edges(

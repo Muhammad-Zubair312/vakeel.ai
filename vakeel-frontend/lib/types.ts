@@ -58,12 +58,7 @@ export interface CircuitSplit {
   client_jurisdiction_note: string | null;
 }
 
-export type ReasoningAction =
-  | "search"
-  | "retrieve"
-  | "analyze"
-  | "cross_reference"
-  | "synthesize";
+export type ReasoningAction = string;
 
 export interface ReasoningStep {
   step_number: number;
@@ -76,7 +71,8 @@ export interface ReasoningStep {
 // Context Graph types
 // ---------------------------------------------------------------------------
 
-export type GraphNodeType = "entity" | "chunk" | "reasoning" | "tool_call";
+export type GraphNodeType = "EntityNode" | "ChunkNode" | "ReasoningNode" | "ToolCallNode";
+
 
 export interface GraphNodeMetadata {
   description?: string;

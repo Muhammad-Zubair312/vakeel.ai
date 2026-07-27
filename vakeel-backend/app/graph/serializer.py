@@ -40,7 +40,7 @@ _REVERSE_EDGE_VERBS = {
     EdgeType.SUPERSEDED_BY: "supersedes",
 }
 
-_MAX_CHUNK_CHARS = 280
+_MAX_CHUNK_CHARS = 4000
 
 
 class SubgraphSerializer:
@@ -49,7 +49,7 @@ class SubgraphSerializer:
     def serialize(self, nodes: List[GraphNode], edges: List[GraphEdge]) -> str:
         if not nodes:
             return (
-                "## Current Knowledge Graph\n\n"
+                "## Current Context Graph\n\n"
                 "(No prior context yet — this is the first turn of this research session.)\n"
             )
 
@@ -81,9 +81,9 @@ class SubgraphSerializer:
         body = "\n\n".join(sections) if sections else "(Subgraph contained no renderable nodes.)"
 
         return (
-            "## Current Knowledge Graph\n\n"
+            "## Current Context Graph\n\n"
             f"{body}\n\n"
-            "Use this knowledge when formulating your response.\n"
+            "Use this retrieved context when formulating your response.\n"
         )
 
     # ------------------------------------------------------------------

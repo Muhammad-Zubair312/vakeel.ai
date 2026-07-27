@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 import { ConfidenceBadge } from "@/components/shared/confidence-badge";
 import { Disclosure } from "@/components/shared/disclosure";
 import { LoadingDots } from "@/components/shared/loading-dots";
@@ -30,12 +31,11 @@ export function StreamingAnswer({ streamedText, isStreaming, result }: Streaming
 
   return (
     <div className="space-y-4">
-      <p className="text-justify text-[16px] leading-relaxed text-foreground">
-        {streamedText}
-        {isStreaming && (
-          <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-stream-blink bg-primary" />
-        )}
-      </p>
+      <div className="prose prose-invert max-w-none prose-p:leading-relaxed text-justify text-[16px] text-foreground">
+        <ReactMarkdown>
+          {streamedText + (isStreaming ? " ▍" : "")}
+        </ReactMarkdown>
+      </div>
 
       {result && (
         <>

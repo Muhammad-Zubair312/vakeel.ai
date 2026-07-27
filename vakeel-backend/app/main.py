@@ -53,6 +53,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.REDIS_URL, decode_responses=True, max_connections=settings.REDIS_MAX_CONNECTIONS
     )
 
+    # --- Pre-warm: avoid cold-start on first user request ---
+    # 1. OnnxEmbeddings: DefaultEmbeddingFunction() downloads ~90 MB ONNX model
+    #    from HuggingFace on first instantiation — a blocking download that
+    #    freezes the event loop for 2-5 min if deferred to the first request.
+    from app.ingestion.embeddings import OnnxEmbeddings
+    app.state.embeddings = OnnxEmbeddings()
+    logger.info("vakeel.startup.embeddings_warmed")
+
+    # 2. LangGraph compiled graph: StateGraph.compile() is CPU-bound and takes
+    #    several seconds. Do it here so the first user doesn't pay that cost.
+    from app.agents.runtime import get_compiled_graph
+    get_compiled_graph()
+    logger.info("vakeel.startup.graph_warmed")
+
     logger.info("vakeel.startup", extra={"environment": settings.ENVIRONMENT})
 
     yield
