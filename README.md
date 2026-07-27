@@ -438,4 +438,4 @@ Scalability — containerized services and modular infrastructure
 Developer experience — clear separation between backend, frontend, infrastructure, and operations
 
 Vakeel.ai — Building intelligent infrastructure for the future of legal research.
->>>>>>> b5f403fbc5ea3d8fd87fbb57f34b0ab2b4a95076
+>>>>>>> 
